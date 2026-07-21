@@ -29,6 +29,7 @@ class UsersGridAsset extends AssetBundle
         'js/users/users-view.js',
         'js/users/users-create.js',
         'js/users/ag-grid.js',
+        'js/internal-phone-select.js',
     ];
 
     public $depends = [
