@@ -22,10 +22,16 @@ use app\components\EquipmentKitHelper;
 use app\components\EquipmentPartCharService;
 use app\components\EquipmentReplacementService;
 use app\components\EquipmentSecretService;
+use app\components\InventoryLabelService;
 use app\components\KitIssuanceService;
 use app\components\UserEquipmentCardService;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Yii;
@@ -73,6 +79,7 @@ class ArmController extends Controller
             'issue-kit-options',
             'replace-options',
             'export-xlsx',
+            'export-fleet-summary',
             'import-template-xlsx',
             'import-preview',
             'import-apply',
@@ -96,6 +103,11 @@ class ArmController extends Controller
                         'allow' => false,
                     ],
                     [
+                        'actions' => ['passport'],
+                        'allow' => true,
+                        'roles' => ['@'],
+                    ],
+                    [
                         'allow' => true,
                         'roles' => ['@'],
                         'matchCallback' => function () {
@@ -113,6 +125,8 @@ class ArmController extends Controller
                     'delete' => ['POST'],
                     'update' => ['GET', 'POST'],
                     'update-modal' => ['GET', 'POST'],
+                    'passport' => ['GET'],
+                    'export-fleet-summary' => ['GET'],
                     'reassign' => ['POST'],
                     'get-selected-info' => ['POST'],
                     'link-components' => ['POST'],
@@ -1261,6 +1275,124 @@ class ArmController extends Controller
             $this->getEquipmentViewParams($model),
             ['isModal' => true]
         ));
+    }
+
+    /**
+     * Паспорт технического средства (HTML для печати или PDF через Dompdf).
+     */
+    public function actionPassport($id, $format = 'html')
+    {
+        $format = strtolower(trim((string) $format));
+        if (!in_array($format, ['html', 'pdf'], true)) {
+            $format = 'html';
+        }
+
+        $model = Equipment::find()
+            ->where(['id' => (int) $id])
+            ->with(['equipmentStatus', 'location', 'responsibleUser'])
+            ->one();
+
+        if ($model === null || $model->is_deleted) {
+            throw new NotFoundHttpException('Техника не найдена.');
+        }
+
+        $this->ensureCanAccessEquipment($model);
+
+        $charsLoaded = $this->loadPartCharValuesByEquipment([(int) $model->id]);
+        $chars = $charsLoaded[(int) $model->id] ?? [];
+        unset($chars[EquipmentSecretService::KEY_PRINTER_PASSWORD]);
+        $this->hydrateMiscCharsFromEquipment($model, $chars);
+
+        $isHost = $this->isHostEquipment($model);
+        $isOnWarehouse = $this->isEquipmentOnWarehouse($model);
+        $linkedComponentRows = [];
+        if ($isHost && !$isOnWarehouse) {
+            $linksByParent = $this->loadLinkedComponents([(int) $model->id]);
+            $linkedComponents = $linksByParent[(int) $model->id] ?? ['monitor' => [], 'disk' => [], 'ups' => []];
+            $linkedComponentRows = EquipmentCharCatalog::buildHostLinkedComponentsViewRows(
+                $linkedComponents,
+                $chars
+            );
+        }
+
+        $history = EquipHistory::find()
+            ->where(['equipment_id' => (int) $model->id])
+            ->with('changedByUser')
+            ->orderBy(['changed_at' => SORT_DESC, 'id' => SORT_DESC])
+            ->limit(15)
+            ->all();
+
+        $relatedTasks = $model->getTasks()
+            ->with('status')
+            ->orderBy(['created_at' => SORT_DESC])
+            ->limit(10)
+            ->all();
+
+        $schema = Equipment::getTableSchema();
+        $assetCode = ($schema !== null && isset($schema->columns['asset_code']))
+            ? trim((string) ($model->getAttribute('asset_code') ?? ''))
+            : '';
+
+        $accountingCategoryCode = ($schema !== null && isset($schema->columns['accounting_category']))
+            ? trim((string) ($model->getAttribute('accounting_category') ?? ''))
+            : '';
+        if ($accountingCategoryCode === '') {
+            $accountingCategoryCode = Equipment::detectAccountingCategory($model->inventory_number);
+        }
+        $categoryLabels = Equipment::accountingCategoryLabels();
+        $accountingCategoryLabel = $categoryLabels[$accountingCategoryCode]
+            ?? ($accountingCategoryCode === Equipment::ACCOUNTING_CATEGORY_MC04 ? 'МЦ.04' : 'ОС');
+
+        $barcodeValue = $assetCode !== ''
+            ? $assetCode
+            : (trim((string) ($model->inventory_number ?? '')) !== ''
+                ? trim((string) $model->inventory_number)
+                : ('UTS-' . (int) $model->id));
+
+        $barcodeMarkup = $format === 'pdf'
+            ? InventoryLabelService::renderCode128HtmlBars($barcodeValue, 11.5)
+            : InventoryLabelService::renderCode128Svg($barcodeValue, 44);
+
+        $canAccessArm = Yii::$app->user->identity !== null && Yii::$app->user->identity->canAccessArm();
+        $generatedAt = date('d.m.Y H:i');
+        $generatedBy = Yii::$app->user->identity ? Yii::$app->user->identity->getDisplayName() : '';
+
+        $html = $this->renderPartial('passport', [
+            'model' => $model,
+            'format' => $format,
+            'chars' => $chars,
+            'isHost' => $isHost,
+            'linkedComponentRows' => $linkedComponentRows,
+            'history' => $history,
+            'relatedTasks' => $relatedTasks,
+            'assetCode' => $assetCode,
+            'barcodeValue' => $barcodeValue,
+            'barcodeMarkup' => $barcodeMarkup,
+            'accountingCategoryCode' => $accountingCategoryCode,
+            'accountingCategoryLabel' => $accountingCategoryLabel,
+            'canAccessArm' => $canAccessArm,
+            'generatedAt' => $generatedAt,
+            'generatedBy' => $generatedBy,
+        ]);
+
+        AuditLog::log('equipment.passport', 'equipment', (int) $model->id, 'success', [
+            'format' => $format,
+        ]);
+
+        if ($format === 'pdf') {
+            $pdfBinary = $this->renderHtmlToPdf($html, 'A4', 'portrait');
+            $filename = 'passport_' . (int) $model->id . '_' . date('Ymd') . '.pdf';
+
+            return Yii::$app->response->sendContentAsFile($pdfBinary, $filename, [
+                'mimeType' => 'application/pdf',
+                'inline' => false,
+            ]);
+        }
+
+        Yii::$app->response->format = Response::FORMAT_RAW;
+        Yii::$app->response->headers->set('Content-Type', 'text/html; charset=UTF-8');
+
+        return $html;
     }
 
     /**
@@ -3165,6 +3297,841 @@ class ArmController extends Controller
         return $response->sendFile($file, 'equipment_export.xlsx');
     }
 
+    /**
+     * Сводный отчёт по парку активных ТС (XLSX — 4 листа, HTML для печати, PDF A4 landscape).
+     */
+    public function actionExportFleetSummary($format = 'xlsx')
+    {
+        $format = strtolower(trim((string) $format));
+        if (!in_array($format, ['xlsx', 'html', 'pdf'], true)) {
+            $format = 'xlsx';
+        }
+
+        $report = $this->buildFleetSummaryData();
+        $generatedAt = date('d.m.Y H:i');
+        $generatedBy = Yii::$app->user->identity ? Yii::$app->user->identity->getDisplayName() : '';
+        $dateStamp = date('Ymd');
+
+        AuditLog::log('equipment.export_fleet_summary', 'equipment', null, 'success', [
+            'format' => $format,
+            'total_active' => (int) ($report['kpis']['total'] ?? 0),
+        ]);
+
+        if ($format === 'xlsx') {
+            $spreadsheet = $this->buildFleetSummarySpreadsheet($report, $generatedAt, $generatedBy);
+
+            $tmpBase = tempnam(sys_get_temp_dir(), 'ias_fleet_xlsx_');
+            if ($tmpBase === false) {
+                throw new \RuntimeException('Не удалось создать временный файл сводного отчёта.');
+            }
+            $file = $tmpBase . '.xlsx';
+            @unlink($tmpBase);
+            (new Xlsx($spreadsheet))->save($file);
+
+            $response = Yii::$app->response;
+            $response->on(Response::EVENT_AFTER_SEND, static function () use ($file): void {
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            });
+
+            return $response->sendFile($file, 'fleet_summary_' . $dateStamp . '.xlsx');
+        }
+
+        $html = $this->renderPartial('fleet-report', [
+            'report' => $report,
+            'format' => $format,
+            'generatedAt' => $generatedAt,
+            'generatedBy' => $generatedBy,
+        ]);
+
+        if ($format === 'pdf') {
+            $pdfBinary = $this->renderHtmlToPdf($html, 'A4', 'landscape');
+
+            return Yii::$app->response->sendContentAsFile($pdfBinary, 'fleet_summary_' . $dateStamp . '.pdf', [
+                'mimeType' => 'application/pdf',
+                'inline' => false,
+            ]);
+        }
+
+        Yii::$app->response->format = Response::FORMAT_RAW;
+        Yii::$app->response->headers->set('Content-Type', 'text/html; charset=UTF-8');
+
+        return $html;
+    }
+
+    /**
+     * Агрегация данных для сводного отчёта по активному парку ТС (без N+1).
+     *
+     * @return array<string, mixed>
+     */
+    private function buildFleetSummaryData(): array
+    {
+        $db = Yii::$app->db;
+        $schema = Equipment::getTableSchema();
+        $usesTypeDict = EquipmentTypes::usesDictionary();
+        $hasAccountingCategory = $schema !== null && isset($schema->columns['accounting_category']);
+        $hasAssetCode = $schema !== null && isset($schema->columns['asset_code']);
+
+        $todayDt = new \DateTimeImmutable('today');
+        $today = $todayDt->format('Y-m-d');
+        $expiringLimit = $todayDt->modify('+60 days')->format('Y-m-d');
+
+        $activeWhere = [
+            'and',
+            ['or', ['e.is_deleted' => false], ['e.is_deleted' => null]],
+            ['or', ['e.is_archived' => false], ['e.is_archived' => null]],
+        ];
+
+        $typeExpr = $usesTypeDict
+            ? "COALESCE(NULLIF(TRIM(et.name), ''), 'Не указан')"
+            : "COALESCE(NULLIF(TRIM(e.equipment_type), ''), 'Не указан')";
+
+        $categoryCases = [];
+        if ($hasAccountingCategory) {
+            $categoryCases[] = "WHEN LOWER(COALESCE(e.accounting_category, '')) = 'mc04' THEN 'mc04'";
+            $categoryCases[] = "WHEN LOWER(COALESCE(e.accounting_category, '')) = 'os' THEN 'os'";
+        }
+        if ($hasAssetCode) {
+            $categoryCases[] = "WHEN UPPER(COALESCE(e.asset_code, '')) LIKE 'MC04%' THEN 'mc04'";
+        }
+        $categoryCases[] = "WHEN UPPER(COALESCE(e.inventory_number, '')) LIKE 'МЦ%' OR UPPER(COALESCE(e.inventory_number, '')) LIKE 'MC%' THEN 'mc04'";
+        $categoryExpr = 'CASE ' . implode(' ', $categoryCases) . " ELSE 'os' END";
+
+        $nonStockWithoutResponsibleSql = "e.responsible_user_id IS NULL"
+            . " AND COALESCE(s.status_code, '') NOT IN ('in_stock', 'writeoff')"
+            . " AND COALESCE(l.location_type, '') <> 'склад'";
+
+        // Справочник статусов
+        $statusDefs = (new \yii\db\Query())
+            ->select(['id', 'status_code', 'status_name'])
+            ->from(DicEquipmentStatus::tableName())
+            ->where(['not', ['status_code' => 'archived']])
+            ->orderBy(['sort_order' => SORT_ASC, 'id' => SORT_ASC])
+            ->all($db);
+
+        $statusColumns = [];
+        foreach ($statusDefs as $st) {
+            $code = trim((string) ($st['status_code'] ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $statusColumns[$code] = (string) ($st['status_name'] ?? $code);
+        }
+        foreach ([
+            'in_use' => 'В эксплуатации',
+            'in_stock' => 'На складе',
+            'in_repair' => 'В ремонте',
+            'faulty' => 'Неисправно',
+            'writeoff' => 'Списано',
+        ] as $fallbackCode => $fallbackName) {
+            if (!isset($statusColumns[$fallbackCode])) {
+                $statusColumns[$fallbackCode] = $fallbackName;
+            }
+        }
+
+        // 1. KPI-сводка (1 SQL-запрос)
+        $kpiRow = (new \yii\db\Query())
+            ->select([
+                'total' => new \yii\db\Expression('COUNT(*)'),
+                'in_use' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_use' THEN 1 ELSE 0 END)"),
+                'in_stock' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_stock' THEN 1 ELSE 0 END)"),
+                'in_repair' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_repair' THEN 1 ELSE 0 END)"),
+                'faulty' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'faulty' THEN 1 ELSE 0 END)"),
+                'writeoff' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'writeoff' THEN 1 ELSE 0 END)"),
+                'os_count' => new \yii\db\Expression("SUM(CASE WHEN ({$categoryExpr}) = 'os' THEN 1 ELSE 0 END)"),
+                'mc04_count' => new \yii\db\Expression("SUM(CASE WHEN ({$categoryExpr}) = 'mc04' THEN 1 ELSE 0 END)"),
+                'without_responsible' => new \yii\db\Expression("SUM(CASE WHEN {$nonStockWithoutResponsibleSql} THEN 1 ELSE 0 END)"),
+                'expiring_warranty' => new \yii\db\Expression('SUM(CASE WHEN e.warranty_until IS NOT NULL AND e.warranty_until >= :today AND e.warranty_until <= :expiringLimit THEN 1 ELSE 0 END)'),
+                'expired_warranty' => new \yii\db\Expression('SUM(CASE WHEN e.warranty_until IS NOT NULL AND e.warranty_until < :today THEN 1 ELSE 0 END)'),
+            ])
+            ->from(['e' => Equipment::tableName()])
+            ->leftJoin(['s' => DicEquipmentStatus::tableName()], 's.id = e.status_id')
+            ->leftJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->where($activeWhere)
+            ->addParams([':today' => $today, ':expiringLimit' => $expiringLimit])
+            ->one($db) ?: [];
+
+        $totalActive = (int) ($kpiRow['total'] ?? 0);
+        $kpis = [
+            'total' => $totalActive,
+            'in_use' => (int) ($kpiRow['in_use'] ?? 0),
+            'in_stock' => (int) ($kpiRow['in_stock'] ?? 0),
+            'in_repair' => (int) ($kpiRow['in_repair'] ?? 0),
+            'faulty' => (int) ($kpiRow['faulty'] ?? 0),
+            'writeoff' => (int) ($kpiRow['writeoff'] ?? 0),
+            'os_count' => (int) ($kpiRow['os_count'] ?? 0),
+            'mc04_count' => (int) ($kpiRow['mc04_count'] ?? 0),
+            'without_responsible' => (int) ($kpiRow['without_responsible'] ?? 0),
+            'expiring_warranty' => (int) ($kpiRow['expiring_warranty'] ?? 0),
+            'expired_warranty' => (int) ($kpiRow['expired_warranty'] ?? 0),
+        ];
+
+        // 2. Разбивка по типам и статусам (1 SQL-запрос)
+        $typeQuery = (new \yii\db\Query())
+            ->select([
+                'type_name' => new \yii\db\Expression($typeExpr),
+                'status_code' => new \yii\db\Expression("COALESCE(NULLIF(TRIM(s.status_code), ''), '_other')"),
+                'status_name' => new \yii\db\Expression("COALESCE(NULLIF(TRIM(s.status_name), ''), 'Не указан')"),
+                'cnt' => new \yii\db\Expression('COUNT(*)'),
+            ])
+            ->from(['e' => Equipment::tableName()])
+            ->leftJoin(['s' => DicEquipmentStatus::tableName()], 's.id = e.status_id')
+            ->where($activeWhere)
+            ->groupBy([
+                new \yii\db\Expression($typeExpr),
+                new \yii\db\Expression("COALESCE(NULLIF(TRIM(s.status_code), ''), '_other')"),
+                new \yii\db\Expression("COALESCE(NULLIF(TRIM(s.status_name), ''), 'Не указан')"),
+            ]);
+        if ($usesTypeDict) {
+            $typeQuery->leftJoin(['et' => 'equipment_types'], 'et.id = e.equipment_type_id');
+        }
+        $typeRawRows = $typeQuery->all($db);
+
+        $byTypeMap = [];
+        foreach ($typeRawRows as $row) {
+            $typeName = (string) ($row['type_name'] ?? 'Не указан');
+            $stCode = (string) ($row['status_code'] ?? '_other');
+            $stName = (string) ($row['status_name'] ?? 'Не указан');
+            $cnt = (int) ($row['cnt'] ?? 0);
+
+            if (!isset($statusColumns[$stCode])) {
+                $statusColumns[$stCode] = $stName;
+            }
+            if (!isset($byTypeMap[$typeName])) {
+                $byTypeMap[$typeName] = [
+                    'type_name' => $typeName,
+                    'statuses' => [],
+                    'total' => 0,
+                    'pct' => 0.0,
+                ];
+            }
+            $byTypeMap[$typeName]['statuses'][$stCode] = ($byTypeMap[$typeName]['statuses'][$stCode] ?? 0) + $cnt;
+            $byTypeMap[$typeName]['total'] += $cnt;
+        }
+
+        $statusTotals = array_fill_keys(array_keys($statusColumns), 0);
+        foreach ($byTypeMap as &$tRow) {
+            foreach (array_keys($statusColumns) as $stCode) {
+                $val = (int) ($tRow['statuses'][$stCode] ?? 0);
+                $tRow['statuses'][$stCode] = $val;
+                $statusTotals[$stCode] += $val;
+            }
+            $tRow['pct'] = $totalActive > 0 ? round(($tRow['total'] / $totalActive) * 100, 1) : 0.0;
+        }
+        unset($tRow);
+
+        $byType = array_values($byTypeMap);
+        usort($byType, static function (array $a, array $b): int {
+            if ($b['total'] !== $a['total']) {
+                return $b['total'] <=> $a['total'];
+            }
+
+            return strcmp($a['type_name'], $b['type_name']);
+        });
+
+        // 3. Разбивка по помещениям / кабинетам (1 SQL-запрос)
+        $locationRawRows = (new \yii\db\Query())
+            ->select([
+                'location_name' => new \yii\db\Expression("COALESCE(NULLIF(TRIM(l.name), ''), 'Помещение не указано')"),
+                'location_type' => new \yii\db\Expression("COALESCE(NULLIF(TRIM(l.location_type), ''), '—')"),
+                'total' => new \yii\db\Expression('COUNT(*)'),
+                'in_use' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_use' THEN 1 ELSE 0 END)"),
+                'in_stock' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_stock' THEN 1 ELSE 0 END)"),
+                'faulty_repair' => new \yii\db\Expression("SUM(CASE WHEN s.status_code IN ('faulty', 'in_repair') THEN 1 ELSE 0 END)"),
+                'writeoff' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'writeoff' THEN 1 ELSE 0 END)"),
+            ])
+            ->from(['e' => Equipment::tableName()])
+            ->leftJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->leftJoin(['s' => DicEquipmentStatus::tableName()], 's.id = e.status_id')
+            ->where($activeWhere)
+            ->groupBy([
+                'l.id',
+                new \yii\db\Expression("COALESCE(NULLIF(TRIM(l.name), ''), 'Помещение не указано')"),
+                new \yii\db\Expression("COALESCE(NULLIF(TRIM(l.location_type), ''), '—')"),
+            ])
+            ->orderBy(['total' => SORT_DESC, 'location_name' => SORT_ASC])
+            ->all($db);
+
+        $byLocation = [];
+        foreach ($locationRawRows as $lRow) {
+            $locTotal = (int) ($lRow['total'] ?? 0);
+            $byLocation[] = [
+                'location_name' => (string) ($lRow['location_name'] ?? 'Помещение не указано'),
+                'location_type' => (string) ($lRow['location_type'] ?? '—'),
+                'total' => $locTotal,
+                'in_use' => (int) ($lRow['in_use'] ?? 0),
+                'in_stock' => (int) ($lRow['in_stock'] ?? 0),
+                'faulty_repair' => (int) ($lRow['faulty_repair'] ?? 0),
+                'writeoff' => (int) ($lRow['writeoff'] ?? 0),
+                'pct' => $totalActive > 0 ? round(($locTotal / $totalActive) * 100, 1) : 0.0,
+            ];
+        }
+
+        // 4. Риски и контроль: гарантия (просрочена / истекает <=60 дн.) или нет МОЛ (вне склада) — лимит 2000 строк
+        $riskSelect = [
+            'id' => 'e.id',
+            'inventory_number' => 'e.inventory_number',
+            'name' => 'e.name',
+            'type_name' => new \yii\db\Expression($typeExpr),
+            'status_code' => 's.status_code',
+            'status_name' => 's.status_name',
+            'location_name' => 'l.name',
+            'location_type' => 'l.location_type',
+            'responsible_user_id' => 'e.responsible_user_id',
+            'responsible_name' => 'u.full_name',
+            'warranty_until' => 'e.warranty_until',
+            'category_code' => new \yii\db\Expression($categoryExpr),
+        ];
+        if ($hasAssetCode) {
+            $riskSelect['asset_code'] = 'e.asset_code';
+        }
+
+        $riskWhere = new \yii\db\Expression(
+            '((e.warranty_until IS NOT NULL AND e.warranty_until <= :expiringLimit) OR (' . $nonStockWithoutResponsibleSql . '))'
+        );
+
+        $riskQuery = (new \yii\db\Query())
+            ->select($riskSelect)
+            ->from(['e' => Equipment::tableName()])
+            ->leftJoin(['s' => DicEquipmentStatus::tableName()], 's.id = e.status_id')
+            ->leftJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->leftJoin(['u' => Users::tableName()], 'u.id = e.responsible_user_id')
+            ->where($activeWhere)
+            ->andWhere($riskWhere)
+            ->addParams([':expiringLimit' => $expiringLimit])
+            ->orderBy([
+                new \yii\db\Expression('CASE WHEN e.warranty_until IS NOT NULL AND e.warranty_until < :today THEN 0 WHEN e.warranty_until IS NOT NULL AND e.warranty_until <= :expiringLimit THEN 1 ELSE 2 END ASC'),
+                new \yii\db\Expression('e.warranty_until ASC NULLS LAST'),
+                'e.id' => SORT_ASC,
+            ])
+            ->addParams([':today' => $today, ':expiringLimit' => $expiringLimit])
+            ->limit(2001);
+        if ($usesTypeDict) {
+            $riskQuery->leftJoin(['et' => 'equipment_types'], 'et.id = e.equipment_type_id');
+        }
+        $riskRawRows = $riskQuery->all($db);
+        $risksTruncated = count($riskRawRows) > 2000;
+        if ($risksTruncated) {
+            $riskRawRows = array_slice($riskRawRows, 0, 2000);
+        }
+
+        $riskItems = [];
+        foreach ($riskRawRows as $rRow) {
+            $warrantyRaw = trim((string) ($rRow['warranty_until'] ?? ''));
+            $warrantyDisplay = '—';
+            $isExpired = false;
+            $isExpiring = false;
+            $daysDelta = null;
+
+            if ($warrantyRaw !== '') {
+                try {
+                    $wDt = new \DateTimeImmutable($warrantyRaw);
+                    $warrantyDisplay = $wDt->format('d.m.Y');
+                    $diff = $todayDt->diff($wDt);
+                    $daysDelta = $diff->invert ? -((int) $diff->days) : (int) $diff->days;
+                    if ($daysDelta < 0) {
+                        $isExpired = true;
+                    } elseif ($daysDelta <= 60) {
+                        $isExpiring = true;
+                    }
+                } catch (\Throwable $e) {
+                    $warrantyDisplay = $warrantyRaw;
+                }
+            }
+
+            $statusCode = (string) ($rRow['status_code'] ?? '');
+            $locType = (string) ($rRow['location_type'] ?? '');
+            $missingResponsible = ($rRow['responsible_user_id'] === null)
+                && !in_array($statusCode, ['in_stock', 'writeoff'], true)
+                && $locType !== 'склад';
+
+            $reasons = [];
+            $severity = 'info';
+            if ($isExpired) {
+                $reasons[] = 'Гарантия истекла (' . abs((int) $daysDelta) . ' дн. назад)';
+                $severity = 'expired';
+            } elseif ($isExpiring) {
+                $reasons[] = 'Гарантия истекает (осталось ' . (int) $daysDelta . ' дн.)';
+                $severity = 'expiring';
+            }
+            if ($missingResponsible) {
+                $reasons[] = 'Не назначен МОЛ';
+                if ($severity === 'info') {
+                    $severity = 'no_mol';
+                }
+            }
+
+            $catCode = (string) ($rRow['category_code'] ?? Equipment::ACCOUNTING_CATEGORY_OS);
+            $riskItems[] = [
+                'id' => (int) ($rRow['id'] ?? 0),
+                'asset_code' => trim((string) ($rRow['asset_code'] ?? '')),
+                'inventory_number' => trim((string) ($rRow['inventory_number'] ?? '')),
+                'name' => trim((string) ($rRow['name'] ?? '')),
+                'type_name' => (string) ($rRow['type_name'] ?? 'Не указан'),
+                'status_name' => trim((string) ($rRow['status_name'] ?? '')) ?: '—',
+                'location_name' => trim((string) ($rRow['location_name'] ?? '')) ?: '—',
+                'responsible_name' => trim((string) ($rRow['responsible_name'] ?? '')) ?: 'Не назначен',
+                'warranty_until' => $warrantyDisplay,
+                'category_label' => $catCode === Equipment::ACCOUNTING_CATEGORY_MC04 ? 'МЦ.04' : 'ОС',
+                'reason' => implode('; ', $reasons),
+                'severity' => $severity,
+            ];
+        }
+
+        // 5. Учётные категории (ОС vs МЦ.04) — сводка и разбивка по типам (2 лёгких агрегатных запроса)
+        $catRawRows = (new \yii\db\Query())
+            ->select([
+                'category_code' => new \yii\db\Expression($categoryExpr),
+                'total' => new \yii\db\Expression('COUNT(*)'),
+                'in_use' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_use' THEN 1 ELSE 0 END)"),
+                'in_stock' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_stock' THEN 1 ELSE 0 END)"),
+                'in_repair' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'in_repair' THEN 1 ELSE 0 END)"),
+                'faulty' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'faulty' THEN 1 ELSE 0 END)"),
+                'writeoff' => new \yii\db\Expression("SUM(CASE WHEN s.status_code = 'writeoff' THEN 1 ELSE 0 END)"),
+            ])
+            ->from(['e' => Equipment::tableName()])
+            ->leftJoin(['s' => DicEquipmentStatus::tableName()], 's.id = e.status_id')
+            ->where($activeWhere)
+            ->groupBy([new \yii\db\Expression($categoryExpr)])
+            ->all($db);
+
+        $catMeta = [
+            Equipment::ACCOUNTING_CATEGORY_OS => [
+                'code' => Equipment::ACCOUNTING_CATEGORY_OS,
+                'label' => 'ОС (Основные средства)',
+                'short_label' => 'ОС',
+                'prefix' => 'UTS-',
+            ],
+            Equipment::ACCOUNTING_CATEGORY_MC04 => [
+                'code' => Equipment::ACCOUNTING_CATEGORY_MC04,
+                'label' => 'МЦ.04 (Забалансовый учёт)',
+                'short_label' => 'МЦ.04',
+                'prefix' => 'MC04-',
+            ],
+        ];
+        $byCategoryMap = [];
+        foreach ($catMeta as $code => $meta) {
+            $byCategoryMap[$code] = array_merge($meta, [
+                'total' => 0,
+                'pct' => 0.0,
+                'in_use' => 0,
+                'in_stock' => 0,
+                'in_repair' => 0,
+                'faulty' => 0,
+                'writeoff' => 0,
+            ]);
+        }
+        foreach ($catRawRows as $cRow) {
+            $code = (string) ($cRow['category_code'] ?? Equipment::ACCOUNTING_CATEGORY_OS);
+            if (!isset($byCategoryMap[$code])) {
+                continue;
+            }
+            $cnt = (int) ($cRow['total'] ?? 0);
+            $byCategoryMap[$code]['total'] = $cnt;
+            $byCategoryMap[$code]['pct'] = $totalActive > 0 ? round(($cnt / $totalActive) * 100, 1) : 0.0;
+            $byCategoryMap[$code]['in_use'] = (int) ($cRow['in_use'] ?? 0);
+            $byCategoryMap[$code]['in_stock'] = (int) ($cRow['in_stock'] ?? 0);
+            $byCategoryMap[$code]['in_repair'] = (int) ($cRow['in_repair'] ?? 0);
+            $byCategoryMap[$code]['faulty'] = (int) ($cRow['faulty'] ?? 0);
+            $byCategoryMap[$code]['writeoff'] = (int) ($cRow['writeoff'] ?? 0);
+        }
+
+        $catByTypeQuery = (new \yii\db\Query())
+            ->select([
+                'type_name' => new \yii\db\Expression($typeExpr),
+                'os_count' => new \yii\db\Expression("SUM(CASE WHEN ({$categoryExpr}) = 'os' THEN 1 ELSE 0 END)"),
+                'mc04_count' => new \yii\db\Expression("SUM(CASE WHEN ({$categoryExpr}) = 'mc04' THEN 1 ELSE 0 END)"),
+                'total' => new \yii\db\Expression('COUNT(*)'),
+            ])
+            ->from(['e' => Equipment::tableName()])
+            ->where($activeWhere)
+            ->groupBy([new \yii\db\Expression($typeExpr)])
+            ->orderBy(['total' => SORT_DESC, 'type_name' => SORT_ASC]);
+        if ($usesTypeDict) {
+            $catByTypeQuery->leftJoin(['et' => 'equipment_types'], 'et.id = e.equipment_type_id');
+        }
+        $categoryByType = [];
+        foreach ($catByTypeQuery->all($db) as $ctRow) {
+            $tTotal = (int) ($ctRow['total'] ?? 0);
+            $osCnt = (int) ($ctRow['os_count'] ?? 0);
+            $mcCnt = (int) ($ctRow['mc04_count'] ?? 0);
+            $categoryByType[] = [
+                'type_name' => (string) ($ctRow['type_name'] ?? 'Не указан'),
+                'os_count' => $osCnt,
+                'mc04_count' => $mcCnt,
+                'total' => $tTotal,
+                'mc04_pct' => $tTotal > 0 ? round(($mcCnt / $tTotal) * 100, 1) : 0.0,
+            ];
+        }
+
+        return [
+            'kpis' => $kpis,
+            'statusColumns' => $statusColumns,
+            'statusTotals' => $statusTotals,
+            'byType' => $byType,
+            'byLocation' => $byLocation,
+            'riskItems' => $riskItems,
+            'risksTruncated' => $risksTruncated,
+            'byCategory' => array_values($byCategoryMap),
+            'categoryByType' => $categoryByType,
+            'asOfDate' => $todayDt->format('d.m.Y'),
+        ];
+    }
+
+    /**
+     * Формирует 4-листовой стилизованный Excel-отчёт по парку ТС.
+     *
+     * @param array<string, mixed> $report
+     */
+    private function buildFleetSummarySpreadsheet(array $report, string $generatedAt, string $generatedBy): Spreadsheet
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getProperties()
+            ->setCreator('ИАС УТС ФГУП «ВНИИ «Центр»')
+            ->setTitle('Сводный отчёт по парку технических средств');
+
+        $kpis = $report['kpis'];
+        $statusColumns = $report['statusColumns'];
+        $statusTotals = $report['statusTotals'];
+
+        $headerStyle = [
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '1E3A5F']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+        ];
+        $cellBorderStyle = [
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CBD5E1']]],
+            'alignment' => ['vertical' => Alignment::VERTICAL_CENTER],
+        ];
+        $totalRowStyle = [
+            'font' => ['bold' => true, 'size' => 10],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E2E8F0']],
+            'borders' => [
+                'allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => '94A3B8']],
+                'top' => ['borderStyle' => Border::BORDER_MEDIUM, 'color' => ['rgb' => '475569']],
+            ],
+        ];
+
+        // ===== Лист 1: Сводка по типам =====
+        $sheet1 = $spreadsheet->getActiveSheet();
+        $sheet1->setTitle('Сводка по типам');
+
+        $this->writeSpreadsheetString($sheet1, 1, 1, 'Сводный отчёт по парку технических средств — ФГУП «ВНИИ «Центр»');
+        $sheet1->getStyle('A1')->getFont()->setBold(true)->setSize(13);
+        $this->writeSpreadsheetString(
+            $sheet1,
+            1,
+            2,
+            'Сформировано: ' . $generatedAt . ($generatedBy !== '' ? ' | ' . $generatedBy : '')
+        );
+        $sheet1->getStyle('A2')->getFont()->setItalic(true)->setSize(9)->getColor()->setRGB('475569');
+
+        $kpiPairs = [
+            ['Всего активных ТС', $kpis['total'], 'ОС (основные средства)', $kpis['os_count']],
+            ['В эксплуатации', $kpis['in_use'], 'МЦ.04 (забалансовый учёт)', $kpis['mc04_count']],
+            ['На складе', $kpis['in_stock'], 'Без МОЛ (вне склада)', $kpis['without_responsible']],
+            ['В ремонте / Неисправно', $kpis['in_repair'] + $kpis['faulty'], 'Гарантия истекает (≤60 дн.)', $kpis['expiring_warranty']],
+            ['Списано (активных записей)', $kpis['writeoff'], 'Гарантия истекла', $kpis['expired_warranty']],
+        ];
+        $r = 4;
+        foreach ($kpiPairs as $pair) {
+            $this->writeSpreadsheetString($sheet1, 1, $r, $pair[0]);
+            $sheet1->setCellValueExplicit([2, $r], (int) $pair[1], DataType::TYPE_NUMERIC);
+            $this->writeSpreadsheetString($sheet1, 3, $r, $pair[2]);
+            $sheet1->setCellValueExplicit([4, $r], (int) $pair[3], DataType::TYPE_NUMERIC);
+            $sheet1->getStyle('A' . $r . ':D' . $r)->applyFromArray($cellBorderStyle);
+            $sheet1->getStyle('A' . $r)->getFont()->setBold(true);
+            $sheet1->getStyle('C' . $r)->getFont()->setBold(true);
+            $sheet1->getStyle('A' . $r)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+            $sheet1->getStyle('C' . $r)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F1F5F9');
+            $r++;
+        }
+
+        $headerRow1 = 10;
+        $headers1 = array_merge(['Тип ТС'], array_values($statusColumns), ['Итого', 'Доля, %']);
+        $colCount1 = count($headers1);
+        foreach ($headers1 as $idx => $hText) {
+            $this->writeSpreadsheetString($sheet1, $idx + 1, $headerRow1, $hText);
+        }
+        $lastCol1 = Coordinate::stringFromColumnIndex($colCount1);
+        $sheet1->getStyle('A' . $headerRow1 . ':' . $lastCol1 . $headerRow1)->applyFromArray($headerStyle);
+        $sheet1->getRowDimension($headerRow1)->setRowHeight(24);
+
+        $rowNum = $headerRow1 + 1;
+        $statusKeys = array_keys($statusColumns);
+        foreach ($report['byType'] as $i => $tRow) {
+            $this->writeSpreadsheetString($sheet1, 1, $rowNum, $tRow['type_name']);
+            $col = 2;
+            foreach ($statusKeys as $stCode) {
+                $sheet1->setCellValueExplicit([$col, $rowNum], (int) ($tRow['statuses'][$stCode] ?? 0), DataType::TYPE_NUMERIC);
+                $col++;
+            }
+            $sheet1->setCellValueExplicit([$col, $rowNum], (int) $tRow['total'], DataType::TYPE_NUMERIC);
+            $sheet1->setCellValueExplicit([$col + 1, $rowNum], (float) $tRow['pct'], DataType::TYPE_NUMERIC);
+            $sheet1->getStyle('A' . $rowNum . ':' . $lastCol1 . $rowNum)->applyFromArray($cellBorderStyle);
+            if ($i % 2 === 1) {
+                $sheet1->getStyle('A' . $rowNum . ':' . $lastCol1 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+            }
+            $rowNum++;
+        }
+
+        // Итоговая строка Листа 1
+        $this->writeSpreadsheetString($sheet1, 1, $rowNum, 'Итого');
+        $col = 2;
+        foreach ($statusKeys as $stCode) {
+            $sheet1->setCellValueExplicit([$col, $rowNum], (int) ($statusTotals[$stCode] ?? 0), DataType::TYPE_NUMERIC);
+            $col++;
+        }
+        $sheet1->setCellValueExplicit([$col, $rowNum], (int) $kpis['total'], DataType::TYPE_NUMERIC);
+        $sheet1->setCellValueExplicit([$col + 1, $rowNum], $kpis['total'] > 0 ? 100.0 : 0.0, DataType::TYPE_NUMERIC);
+        $sheet1->getStyle('A' . $rowNum . ':' . $lastCol1 . $rowNum)->applyFromArray($totalRowStyle);
+        $sheet1->freezePane('A' . ($headerRow1 + 1));
+        $this->autoSizeWorksheetColumns($sheet1, $colCount1);
+
+        // ===== Лист 2: По помещениям =====
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('По помещениям');
+        $this->writeSpreadsheetString($sheet2, 1, 1, 'Распределение активных ТС по помещениям и кабинетам');
+        $sheet2->getStyle('A1')->getFont()->setBold(true)->setSize(12);
+
+        $headerRow2 = 3;
+        $headers2 = ['Помещение / кабинет', 'Тип локации', 'Всего', 'В эксплуатации', 'На складе', 'Неисправно / ремонт', 'Списано', 'Доля, %'];
+        $colCount2 = count($headers2);
+        $lastCol2 = Coordinate::stringFromColumnIndex($colCount2);
+        foreach ($headers2 as $idx => $hText) {
+            $this->writeSpreadsheetString($sheet2, $idx + 1, $headerRow2, $hText);
+        }
+        $sheet2->getStyle('A' . $headerRow2 . ':' . $lastCol2 . $headerRow2)->applyFromArray($headerStyle);
+        $sheet2->getRowDimension($headerRow2)->setRowHeight(24);
+
+        $rowNum = $headerRow2 + 1;
+        $locTotals = ['total' => 0, 'in_use' => 0, 'in_stock' => 0, 'faulty_repair' => 0, 'writeoff' => 0];
+        foreach ($report['byLocation'] as $i => $lRow) {
+            $this->writeSpreadsheetString($sheet2, 1, $rowNum, $lRow['location_name']);
+            $this->writeSpreadsheetString($sheet2, 2, $rowNum, $lRow['location_type']);
+            $sheet2->setCellValueExplicit([3, $rowNum], (int) $lRow['total'], DataType::TYPE_NUMERIC);
+            $sheet2->setCellValueExplicit([4, $rowNum], (int) $lRow['in_use'], DataType::TYPE_NUMERIC);
+            $sheet2->setCellValueExplicit([5, $rowNum], (int) $lRow['in_stock'], DataType::TYPE_NUMERIC);
+            $sheet2->setCellValueExplicit([6, $rowNum], (int) $lRow['faulty_repair'], DataType::TYPE_NUMERIC);
+            $sheet2->setCellValueExplicit([7, $rowNum], (int) $lRow['writeoff'], DataType::TYPE_NUMERIC);
+            $sheet2->setCellValueExplicit([8, $rowNum], (float) $lRow['pct'], DataType::TYPE_NUMERIC);
+            $sheet2->getStyle('A' . $rowNum . ':' . $lastCol2 . $rowNum)->applyFromArray($cellBorderStyle);
+            if ($i % 2 === 1) {
+                $sheet2->getStyle('A' . $rowNum . ':' . $lastCol2 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+            }
+            $locTotals['total'] += (int) $lRow['total'];
+            $locTotals['in_use'] += (int) $lRow['in_use'];
+            $locTotals['in_stock'] += (int) $lRow['in_stock'];
+            $locTotals['faulty_repair'] += (int) $lRow['faulty_repair'];
+            $locTotals['writeoff'] += (int) $lRow['writeoff'];
+            $rowNum++;
+        }
+
+        $this->writeSpreadsheetString($sheet2, 1, $rowNum, 'Итого');
+        $this->writeSpreadsheetString($sheet2, 2, $rowNum, '');
+        $sheet2->setCellValueExplicit([3, $rowNum], $locTotals['total'], DataType::TYPE_NUMERIC);
+        $sheet2->setCellValueExplicit([4, $rowNum], $locTotals['in_use'], DataType::TYPE_NUMERIC);
+        $sheet2->setCellValueExplicit([5, $rowNum], $locTotals['in_stock'], DataType::TYPE_NUMERIC);
+        $sheet2->setCellValueExplicit([6, $rowNum], $locTotals['faulty_repair'], DataType::TYPE_NUMERIC);
+        $sheet2->setCellValueExplicit([7, $rowNum], $locTotals['writeoff'], DataType::TYPE_NUMERIC);
+        $sheet2->setCellValueExplicit([8, $rowNum], $locTotals['total'] > 0 ? 100.0 : 0.0, DataType::TYPE_NUMERIC);
+        $sheet2->getStyle('A' . $rowNum . ':' . $lastCol2 . $rowNum)->applyFromArray($totalRowStyle);
+        $sheet2->freezePane('A' . ($headerRow2 + 1));
+        $this->autoSizeWorksheetColumns($sheet2, $colCount2);
+
+        // ===== Лист 3: Гарантия и контроль =====
+        $sheet3 = $spreadsheet->createSheet();
+        $sheet3->setTitle('Гарантия и контроль');
+        $title3 = 'Риски и контроль: гарантия (истекла / ≤60 дн.) и техника без МОЛ (вне склада)';
+        if (!empty($report['risksTruncated'])) {
+            $title3 .= ' — показаны первые 2000 записей';
+        }
+        $this->writeSpreadsheetString($sheet3, 1, 1, $title3);
+        $sheet3->getStyle('A1')->getFont()->setBold(true)->setSize(12);
+
+        $headerRow3 = 3;
+        $headers3 = ['№', 'Код актива', 'Инв. №', 'Наименование', 'Тип ТС', 'Категория', 'Статус', 'Помещение', 'МОЛ', 'Гарантия до', 'Причина контроля'];
+        $colCount3 = count($headers3);
+        $lastCol3 = Coordinate::stringFromColumnIndex($colCount3);
+        foreach ($headers3 as $idx => $hText) {
+            $this->writeSpreadsheetString($sheet3, $idx + 1, $headerRow3, $hText);
+        }
+        $sheet3->getStyle('A' . $headerRow3 . ':' . $lastCol3 . $headerRow3)->applyFromArray($headerStyle);
+        $sheet3->getRowDimension($headerRow3)->setRowHeight(24);
+
+        $rowNum = $headerRow3 + 1;
+        foreach ($report['riskItems'] as $idx => $item) {
+            $sheet3->setCellValueExplicit([1, $rowNum], $idx + 1, DataType::TYPE_NUMERIC);
+            $this->writeSpreadsheetString($sheet3, 2, $rowNum, $item['asset_code'] !== '' ? $item['asset_code'] : '—');
+            $this->writeSpreadsheetString($sheet3, 3, $rowNum, $item['inventory_number'] !== '' ? $item['inventory_number'] : '—');
+            $this->writeSpreadsheetString($sheet3, 4, $rowNum, $item['name']);
+            $this->writeSpreadsheetString($sheet3, 5, $rowNum, $item['type_name']);
+            $this->writeSpreadsheetString($sheet3, 6, $rowNum, $item['category_label']);
+            $this->writeSpreadsheetString($sheet3, 7, $rowNum, $item['status_name']);
+            $this->writeSpreadsheetString($sheet3, 8, $rowNum, $item['location_name']);
+            $this->writeSpreadsheetString($sheet3, 9, $rowNum, $item['responsible_name']);
+            $this->writeSpreadsheetString($sheet3, 10, $rowNum, $item['warranty_until']);
+            $this->writeSpreadsheetString($sheet3, 11, $rowNum, $item['reason']);
+
+            $sheet3->getStyle('A' . $rowNum . ':' . $lastCol3 . $rowNum)->applyFromArray($cellBorderStyle);
+            if ($item['severity'] === 'expired') {
+                $sheet3->getStyle('A' . $rowNum . ':' . $lastCol3 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FEE2E2');
+            } elseif ($item['severity'] === 'expiring') {
+                $sheet3->getStyle('A' . $rowNum . ':' . $lastCol3 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('FEF3C7');
+            } elseif ($idx % 2 === 1) {
+                $sheet3->getStyle('A' . $rowNum . ':' . $lastCol3 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+            }
+            $rowNum++;
+        }
+        $sheet3->freezePane('A' . ($headerRow3 + 1));
+        $this->autoSizeWorksheetColumns($sheet3, $colCount3);
+
+        // ===== Лист 4: ОС и МЦ.04 =====
+        $sheet4 = $spreadsheet->createSheet();
+        $sheet4->setTitle('ОС и МЦ.04');
+        $this->writeSpreadsheetString($sheet4, 1, 1, 'Учётные категории активного парка (ОС и МЦ.04)');
+        $sheet4->getStyle('A1')->getFont()->setBold(true)->setSize(12);
+
+        $headerRow4 = 3;
+        $headers4 = ['Категория учёта', 'Префикс кода', 'Всего', 'Доля, %', 'В эксплуатации', 'На складе', 'В ремонте', 'Неисправно', 'Списано'];
+        $colCount4 = count($headers4);
+        $lastCol4 = Coordinate::stringFromColumnIndex($colCount4);
+        foreach ($headers4 as $idx => $hText) {
+            $this->writeSpreadsheetString($sheet4, $idx + 1, $headerRow4, $hText);
+        }
+        $sheet4->getStyle('A' . $headerRow4 . ':' . $lastCol4 . $headerRow4)->applyFromArray($headerStyle);
+        $sheet4->getRowDimension($headerRow4)->setRowHeight(24);
+
+        $rowNum = $headerRow4 + 1;
+        foreach ($report['byCategory'] as $i => $cRow) {
+            $this->writeSpreadsheetString($sheet4, 1, $rowNum, $cRow['label']);
+            $this->writeSpreadsheetString($sheet4, 2, $rowNum, $cRow['prefix']);
+            $sheet4->setCellValueExplicit([3, $rowNum], (int) $cRow['total'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([4, $rowNum], (float) $cRow['pct'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([5, $rowNum], (int) $cRow['in_use'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([6, $rowNum], (int) $cRow['in_stock'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([7, $rowNum], (int) $cRow['in_repair'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([8, $rowNum], (int) $cRow['faulty'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([9, $rowNum], (int) $cRow['writeoff'], DataType::TYPE_NUMERIC);
+            $sheet4->getStyle('A' . $rowNum . ':' . $lastCol4 . $rowNum)->applyFromArray($cellBorderStyle);
+            if ($i % 2 === 1) {
+                $sheet4->getStyle('A' . $rowNum . ':' . $lastCol4 . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+            }
+            $rowNum++;
+        }
+
+        $this->writeSpreadsheetString($sheet4, 1, $rowNum, 'Итого');
+        $this->writeSpreadsheetString($sheet4, 2, $rowNum, '');
+        $sheet4->setCellValueExplicit([3, $rowNum], (int) $kpis['total'], DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([4, $rowNum], $kpis['total'] > 0 ? 100.0 : 0.0, DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([5, $rowNum], (int) $kpis['in_use'], DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([6, $rowNum], (int) $kpis['in_stock'], DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([7, $rowNum], (int) $kpis['in_repair'], DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([8, $rowNum], (int) $kpis['faulty'], DataType::TYPE_NUMERIC);
+        $sheet4->setCellValueExplicit([9, $rowNum], (int) $kpis['writeoff'], DataType::TYPE_NUMERIC);
+        $sheet4->getStyle('A' . $rowNum . ':' . $lastCol4 . $rowNum)->applyFromArray($totalRowStyle);
+
+        // Вторая таблица на Листе 4: ОС и МЦ.04 в разрезе типов ТС
+        $subHeaderRow = $rowNum + 2;
+        $this->writeSpreadsheetString($sheet4, 1, $subHeaderRow, 'Разбивка ОС и МЦ.04 по типам техники');
+        $sheet4->getStyle('A' . $subHeaderRow)->getFont()->setBold(true)->setSize(11);
+        $subHeaderRow++;
+        $subHeaders4 = ['Тип ТС', 'ОС (шт.)', 'МЦ.04 (шт.)', 'Всего (шт.)', 'Доля МЦ.04, %'];
+        foreach ($subHeaders4 as $idx => $hText) {
+            $this->writeSpreadsheetString($sheet4, $idx + 1, $subHeaderRow, $hText);
+        }
+        $sheet4->getStyle('A' . $subHeaderRow . ':E' . $subHeaderRow)->applyFromArray($headerStyle);
+        $sheet4->getRowDimension($subHeaderRow)->setRowHeight(22);
+
+        $rowNum = $subHeaderRow + 1;
+        foreach ($report['categoryByType'] as $i => $ctRow) {
+            $this->writeSpreadsheetString($sheet4, 1, $rowNum, $ctRow['type_name']);
+            $sheet4->setCellValueExplicit([2, $rowNum], (int) $ctRow['os_count'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([3, $rowNum], (int) $ctRow['mc04_count'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([4, $rowNum], (int) $ctRow['total'], DataType::TYPE_NUMERIC);
+            $sheet4->setCellValueExplicit([5, $rowNum], (float) $ctRow['mc04_pct'], DataType::TYPE_NUMERIC);
+            $sheet4->getStyle('A' . $rowNum . ':E' . $rowNum)->applyFromArray($cellBorderStyle);
+            if ($i % 2 === 1) {
+                $sheet4->getStyle('A' . $rowNum . ':E' . $rowNum)
+                    ->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB('F8FAFC');
+            }
+            $rowNum++;
+        }
+
+        $sheet4->freezePane('A' . ($headerRow4 + 1));
+        $this->autoSizeWorksheetColumns($sheet4, $colCount4);
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        return $spreadsheet;
+    }
+
+    /**
+     * Записывает строковое значение в ячейку PhpSpreadsheet с защитой от Excel Formula Injection.
+     *
+     * @param mixed $value
+     */
+    private function writeSpreadsheetString(Worksheet $sheet, int $col, int $row, $value): void
+    {
+        $sheet->setCellValueExplicit(
+            [$col, $row],
+            $this->neutralizeSpreadsheetValue($value),
+            DataType::TYPE_STRING
+        );
+    }
+
+    private function autoSizeWorksheetColumns(Worksheet $sheet, int $columnCount): void
+    {
+        for ($col = 1; $col <= $columnCount; $col++) {
+            $colLetter = Coordinate::stringFromColumnIndex($col);
+            $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+        }
+        $sheet->calculateColumnWidths();
+        for ($col = 1; $col <= $columnCount; $col++) {
+            $colLetter = Coordinate::stringFromColumnIndex($col);
+            $dim = $sheet->getColumnDimension($colLetter);
+            $width = (float) $dim->getWidth();
+            if ($width < 10) {
+                $dim->setAutoSize(false);
+                $dim->setWidth(12);
+            } elseif ($width > 48) {
+                $dim->setAutoSize(false);
+                $dim->setWidth(48);
+            }
+        }
+    }
+
+    /**
+     * Конвертирует HTML-документ в PDF через Dompdf в полностью офлайн-режиме.
+     */
+    private function renderHtmlToPdf(string $html, string $paper = 'A4', string $orientation = 'portrait'): string
+    {
+        if (!class_exists(\Dompdf\Dompdf::class)) {
+            throw new \RuntimeException('Библиотека Dompdf не установлена.');
+        }
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', false);
+        $options->set('isPhpEnabled', false);
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('isHtml5ParserEnabled', true);
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper($paper, $orientation);
+        $dompdf->render();
+
+        return (string) $dompdf->output();
+    }
+
     public function actionImportTemplateXlsx()
     {
         $spreadsheet = new Spreadsheet();
@@ -3423,14 +4390,14 @@ class ArmController extends Controller
     }
 
     /**
-     * Нейтрализация формул Excel/CSV (=, +, -, @) при экспорте.
+     * Нейтрализация формул Excel/CSV (=, +, -, @, \t, \r) при экспорте.
      *
      * @param mixed $value
      */
     private function neutralizeSpreadsheetValue($value): string
     {
         $str = (string) ($value ?? '');
-        if ($str !== '' && preg_match('/^[\t\r ]*[=+\-@]/u', $str)) {
+        if ($str !== '' && preg_match('/^(?:[\t\r]|[\t\r ]*[=+\-@])/u', $str)) {
             return "'" . $str;
         }
 
@@ -3447,7 +4414,7 @@ class ArmController extends Controller
         if ($user->canAccessArm()) {
             return;
         }
-        if ((int) $model->responsible_user_id === (int) $user->id) {
+        if ($model->responsible_user_id !== null && (int) $model->responsible_user_id === (int) $user->id) {
             return;
         }
         throw new \yii\web\ForbiddenHttpException('Нет доступа к этой карточке актива.');

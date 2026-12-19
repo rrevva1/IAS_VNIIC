@@ -48,6 +48,8 @@ $headerIconClass = EquipmentCharCatalog::resolveEquipmentTypeIconClass(
 $canEdit = Yii::$app->user->identity
     && (Yii::$app->user->identity->isAdministrator() || (int) $model->responsible_user_id === (int) Yii::$app->user->id);
 $isAdmin = Yii::$app->user->identity && Yii::$app->user->identity->isAdministrator();
+$canAccessArm = Yii::$app->user->identity && Yii::$app->user->identity->canAccessArm();
+$assetCode = $model->hasAttribute('asset_code') ? trim((string) ($model->getAttribute('asset_code') ?? '')) : '';
 
 $displayTitle = trim((string) ($model->name ?: ''));
 if ($displayTitle === '') {
@@ -192,8 +194,14 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
                     </div>
                     <?php endif; ?>
                 </div>
-                <?php if (trim((string) $model->inventory_number) !== '' || trim((string) $model->serial_number) !== ''): ?>
+                <?php if ($assetCode !== '' || trim((string) $model->inventory_number) !== '' || trim((string) $model->serial_number) !== ''): ?>
                 <ul class="arm-view__meta" role="list">
+                    <?php if ($assetCode !== ''): ?>
+                    <li class="arm-view__meta-chip">
+                        <span class="arm-view__meta-label">Код актива</span>
+                        <span class="arm-view__meta-value font-monospace"><?= Html::encode($assetCode) ?></span>
+                    </li>
+                    <?php endif; ?>
                     <?php if (trim((string) $model->inventory_number) !== ''): ?>
                     <li class="arm-view__meta-chip">
                         <span class="arm-view__meta-label">Инв. №</span>
@@ -220,6 +228,49 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
                 'type' => 'button',
                 'data-arm-edit' => (int) $model->id,
             ]) ?>
+        <?php endif; ?>
+        <div class="dropdown d-inline-block">
+            <button class="btn arm-tool-btn arm-view-btn arm-view-btn--close dropdown-toggle"
+                    type="button"
+                    id="armViewPassportDropdown-<?= (int) $model->id ?>"
+                    data-bs-toggle="dropdown"
+                    aria-expanded="false">
+                <i class="fas fa-id-card" aria-hidden="true"></i> Паспорт
+            </button>
+            <ul class="dropdown-menu" aria-labelledby="armViewPassportDropdown-<?= (int) $model->id ?>">
+                <li>
+                    <?= Html::a(
+                        '<i class="fas fa-print me-2" aria-hidden="true"></i>Печать / HTML',
+                        ['/arm/passport', 'id' => (int) $model->id, 'format' => 'html'],
+                        [
+                            'class' => 'dropdown-item',
+                            'target' => '_blank',
+                            'rel' => 'noopener',
+                        ]
+                    ) ?>
+                </li>
+                <li>
+                    <?= Html::a(
+                        '<i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Скачать PDF',
+                        ['/arm/passport', 'id' => (int) $model->id, 'format' => 'pdf'],
+                        [
+                            'class' => 'dropdown-item',
+                        ]
+                    ) ?>
+                </li>
+            </ul>
+        </div>
+        <?php if ($canAccessArm): ?>
+            <?= Html::a(
+                '<i class="fas fa-barcode" aria-hidden="true"></i> Наклейка А4',
+                ['/inventory/print-labels', 'ids' => (int) $model->id, 'layout' => '3x8', 'format' => 'html'],
+                [
+                    'class' => 'btn arm-tool-btn arm-view-btn arm-view-btn--close',
+                    'target' => '_blank',
+                    'rel' => 'noopener',
+                    'title' => 'Печать штрихкод-наклейки А4',
+                ]
+            ) ?>
         <?php endif; ?>
         <?php if ($isModal): ?>
             <?= Html::button('<i class="fas fa-xmark" aria-hidden="true"></i> Закрыть', [

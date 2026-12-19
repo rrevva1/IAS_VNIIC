@@ -1,9 +1,10 @@
 <?php
 /**
- * Журнал аудита: список событий в AG Grid.
+ * Журнал аудита: список событий в AG Grid, фильтры, быстрые периоды и экспорт XLSX/CSV.
  */
 
 use app\assets\AuditGridAsset;
+use app\controllers\AuditController;
 use app\models\entities\AuditEvent;
 use yii\helpers\Html;
 use yii\helpers\Json;
@@ -15,118 +16,38 @@ use yii\helpers\Url;
 AuditGridAsset::register($this);
 
 $req = Yii::$app->request;
-$filterFrom = (string) $req->get('from', '');
-$filterTo = (string) $req->get('to', '');
+$filterFrom = trim((string) $req->get('from', ''));
+$filterTo = trim((string) $req->get('to', ''));
 $filterActorId = $req->get('actor_id', '');
-$filterActionType = (string) $req->get('action_type', '');
-$filterObjectType = (string) $req->get('object_type', '');
-
-$actionTypeGroups = [
-    'Авторизация' => [
-        'auth.login_success' => 'Вход в систему (успешно)',
-        'auth.login_failed' => 'Неудачная попытка входа',
-        'auth.logout' => 'Выход из системы',
-    ],
-    'Технические средства (ТС)' => [
-        'equipment.create' => 'Создание ТС',
-        'equipment.update' => 'Изменение ТС',
-        'equipment.delete' => 'Удаление ТС',
-        'equipment.reassign' => 'Переназначение ТС',
-        'equipment.secret_reveal' => 'Просмотр пароля ТС',
-        'equipment.move_to_warehouse' => 'Перемещение ТС на склад',
-        'equipment.issue_from_warehouse' => 'Выдача ТС со склада',
-        'equipment.issue_kit' => 'Выдача комплекта ТС',
-        'equipment.replace_from_warehouse' => 'Замена ТС со склада',
-        'equipment.delivery_post' => 'Оприходование ТС из поставки',
-    ],
-    'Карточки и поставки' => [
-        'card.sign' => 'Подпись карточки закрепления',
-        'delivery.post' => 'Проведение поставки',
-    ],
-    'Заявки' => [
-        'task.create' => 'Создание заявки',
-        'task.update' => 'Обновление заявки',
-        'task.delete' => 'Удаление заявки',
-        'task.change_status' => 'Изменение статуса заявки',
-        'task.assign_executor' => 'Назначение исполнителя заявки',
-        'task.update_comment' => 'Изменение комментария заявки',
-        'attachment.delete' => 'Удаление вложения',
-    ],
-    'Внутренние задачи' => [
-        'work_task.create' => 'Создание задачи',
-        'work_task.transition' => 'Смена статуса задачи',
-        'work_task.assign' => 'Назначение задачи',
-        'work_task.add_executor' => 'Добавление исполнителя задачи',
-        'work_task.remove_executor' => 'Снятие исполнителя задачи',
-        'work_task.comment' => 'Комментарий к задаче',
-        'work_task.bulk_confirm' => 'Массовое подтверждение задач',
-        'work_task.delete' => 'Удаление задачи',
-    ],
-    'Пользователи' => [
-        'user.create' => 'Создание пользователя',
-        'user.update' => 'Изменение пользователя',
-        'user.delete' => 'Удаление пользователя',
-        'user.profile_update' => 'Обновление профиля',
-        'user.reset_password' => 'Сброс пароля пользователя',
-    ],
-    'ПО, лицензии и справочник' => [
-        'software.create' => 'Добавление ПО',
-        'software.update' => 'Изменение ПО',
-        'software.delete' => 'Удаление ПО',
-        'license.create' => 'Добавление лицензии',
-        'license.update' => 'Изменение лицензии',
-        'license.delete' => 'Удаление лицензии',
-        'equipment_software.create' => 'Установка ПО на ТС',
-        'equipment_software.delete' => 'Удаление ПО с ТС',
-        'phone_directory.create' => 'Добавление контакта справочника',
-        'phone_directory.update' => 'Изменение контакта справочника',
-        'phone_directory.delete' => 'Удаление контакта справочника',
-        'phone_directory.sync_from_users' => 'Синхронизация справочника',
-    ],
+$filterActionType = trim((string) $req->get('action_type', ''));
+$filterObjectType = trim((string) $req->get('object_type', ''));
+$filterResultStatusRaw = strtolower(trim((string) $req->get('result_status', '')));
+$statusAliasNormalize = [
+    'ok' => 'success',
+    'fail' => 'error',
+    'failed' => 'error',
+    'forbidden' => 'denied',
 ];
+$filterResultStatus = $statusAliasNormalize[$filterResultStatusRaw] ?? $filterResultStatusRaw;
+$filterObjectId = trim((string) $req->get('object_id', ''));
 
+$actionTypeGroups = AuditController::getActionTypeGroups();
 $knownActionTypes = [];
-$flatActionLabels = [];
 foreach ($actionTypeGroups as $groupItems) {
     foreach ($groupItems as $code => $label) {
         $knownActionTypes[$code] = true;
-        $flatActionLabels[$code] = $label;
     }
 }
-$flatActionLabels['user.password_reset'] = 'Сброс пароля пользователя';
 
-$objectTypeLabels = [
-    'task' => 'Заявка',
-    'work_task' => 'Задача',
-    'user' => 'Пользователь',
-    'attachment' => 'Вложение',
-    'equipment' => 'Актив',
-    'software' => 'ПО',
-    'license' => 'Лицензия',
-    'equipment_software' => 'ПО на технике',
-    'phone_directory' => 'Телефонный справочник',
-    'card' => 'Карточка закрепления',
-    'delivery' => 'Поставка',
-    'auth' => 'Авторизация',
-    'inventory' => 'Инвентаризация',
-];
+$auditLabels = AuditController::getAuditLabels();
+$objectTypeFilterOptions = $auditLabels['objects'];
+unset($objectTypeFilterOptions['equipment_deliveries']);
 
-$auditLabels = [
-    'actions' => $flatActionLabels,
-    'objects' => $objectTypeLabels + [
-        'reference' => 'НСИ',
-        'system' => 'Система',
-    ],
-    'statuses' => [
-        'success' => 'Успешно',
-        'ok' => 'Успешно',
-        'error' => 'Ошибка',
-        'failed' => 'Ошибка',
-        'fail' => 'Ошибка',
-        'denied' => 'Отказано',
-        'forbidden' => 'Отказано',
-        'warning' => 'Предупреждение',
-    ],
+$statusFilterOptions = [
+    '' => 'Все',
+    'success' => 'Успешно',
+    'error' => 'Ошибка',
+    'denied' => 'Отказано',
 ];
 
 $extraActionTypes = [];
@@ -141,7 +62,7 @@ try {
     foreach ($dbActionTypes as $code) {
         $code = (string) $code;
         if ($code !== '' && !isset($knownActionTypes[$code])) {
-            $extraActionTypes[$code] = $code;
+            $extraActionTypes[$code] = $auditLabels['actions'][$code] ?? $code;
         }
     }
 } catch (\Throwable $e) {
@@ -149,7 +70,7 @@ try {
 }
 
 if ($filterActionType !== '' && !isset($knownActionTypes[$filterActionType]) && !isset($extraActionTypes[$filterActionType])) {
-    $extraActionTypes[$filterActionType] = $filterActionType;
+    $extraActionTypes[$filterActionType] = $auditLabels['actions'][$filterActionType] ?? $filterActionType;
 }
 
 $actionTypeOptions = ['' => 'Все операции'] + $actionTypeGroups;
@@ -162,20 +83,33 @@ $this->params['breadcrumbs'] = [];
 ?>
 <div class="arm-page audit-page">
     <header class="arm-page__header">
-        <div class="arm-page__heading">
+        <div class="arm-page__heading audit-page__heading">
             <h1 class="arm-page__title"><?= Html::encode($this->title) ?></h1>
+            <span id="auditTotalBadge"
+                  class="ias-badge ias-badge--neutral audit-total-badge tabular-nums"
+                  aria-live="polite"
+                  title="Всего событий по текущим фильтрам">Событий: —</span>
         </div>
     </header>
 
     <div class="arm-command-bar audit-command-bar" role="region" aria-label="Поиск и фильтры">
         <div class="audit-command-bar__top">
-            <div class="arm-search">
-                <label class="visually-hidden" for="auditQuickFilter">Поиск по таблице</label>
-                <i class="fas fa-search arm-search__icon" aria-hidden="true"></i>
-                <input type="search" id="auditQuickFilter" class="form-control arm-search__input"
-                       placeholder="Поиск" autocomplete="off">
-                <button type="button" class="arm-search__clear" id="auditQuickFilterClear"
-                        aria-label="Очистить поиск" title="Очистить поиск" hidden>×</button>
+            <div class="audit-command-bar__left">
+                <div class="arm-search">
+                    <label class="visually-hidden" for="auditQuickFilter">Поиск по таблице</label>
+                    <i class="fas fa-search arm-search__icon" aria-hidden="true"></i>
+                    <input type="search" id="auditQuickFilter" class="form-control arm-search__input"
+                           placeholder="Поиск" autocomplete="off">
+                    <button type="button" class="arm-search__clear" id="auditQuickFilterClear"
+                            aria-label="Очистить поиск" title="Очистить поиск" hidden>×</button>
+                </div>
+
+                <div class="audit-period-presets" role="group" aria-label="Быстрый выбор периода">
+                    <button type="button" class="audit-preset-btn" data-audit-preset="today" aria-pressed="false">Сегодня</button>
+                    <button type="button" class="audit-preset-btn" data-audit-preset="7d" aria-pressed="false">7 дней</button>
+                    <button type="button" class="audit-preset-btn" data-audit-preset="30d" aria-pressed="false">30 дней</button>
+                    <button type="button" class="audit-preset-btn" data-audit-preset="all" aria-pressed="false">Всё время</button>
+                </div>
             </div>
 
             <div class="arm-command-bar__tools">
@@ -195,21 +129,49 @@ $this->params['breadcrumbs'] = [];
                     'id' => 'auditRefreshGrid',
                     'title' => 'Перезагрузить данные',
                 ]) ?>
+                <div class="dropdown audit-export-dropdown">
+                    <button class="btn btn-outline-secondary arm-tool-btn dropdown-toggle"
+                            type="button"
+                            id="auditExportDropdown"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            title="Экспорт отфильтрованных событий">
+                        <i class="fas fa-file-export" aria-hidden="true"></i><span class="arm-btn-label">Экспорт</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="auditExportDropdown">
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2"
+                               href="<?= Html::encode(Url::to(['audit/export-xlsx'])) ?>"
+                               id="auditExportXlsx">
+                                <i class="fas fa-file-excel text-success" aria-hidden="true"></i>
+                                <span>Excel (.xlsx)</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item d-flex align-items-center gap-2"
+                               href="<?= Html::encode(Url::to(['audit/export-csv'])) ?>"
+                               id="auditExportCsv">
+                                <i class="fas fa-file-csv text-primary" aria-hidden="true"></i>
+                                <span>CSV (.csv)</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </div>
 
         <form id="audit-filter-form" class="audit-filters" method="get" action="<?= Html::encode(Url::to(['index'])) ?>">
-            <div class="audit-filters__field">
+            <div class="audit-filters__field audit-filters__field--date">
                 <label class="audit-filters__label" for="audit-filter-from">С</label>
-                <input type="date" name="from" id="audit-filter-from" class="form-control form-control-sm"
+                <input type="date" name="from" id="audit-filter-from" class="form-control form-control-sm tabular-nums"
                        value="<?= Html::encode($filterFrom) ?>">
             </div>
-            <div class="audit-filters__field">
+            <div class="audit-filters__field audit-filters__field--date">
                 <label class="audit-filters__label" for="audit-filter-to">По</label>
-                <input type="date" name="to" id="audit-filter-to" class="form-control form-control-sm"
+                <input type="date" name="to" id="audit-filter-to" class="form-control form-control-sm tabular-nums"
                        value="<?= Html::encode($filterTo) ?>">
             </div>
-            <div class="audit-filters__field audit-filters__field--wide">
+            <div class="audit-filters__field audit-filters__field--actor">
                 <label class="audit-filters__label" for="audit-filter-actor">Пользователь</label>
                 <?= Html::dropDownList('actor_id', $filterActorId, ['' => '— все —'] + ($users ?? []), [
                     'class' => 'form-select form-select-sm js-user-select-search',
@@ -217,19 +179,34 @@ $this->params['breadcrumbs'] = [];
                     'data-placeholder' => '— все —',
                 ]) ?>
             </div>
-            <div class="audit-filters__field audit-filters__field--wide">
+            <div class="audit-filters__field audit-filters__field--action">
                 <label class="audit-filters__label" for="audit-filter-action">Тип операции</label>
                 <?= Html::dropDownList('action_type', $filterActionType, $actionTypeOptions, [
                     'class' => 'form-select form-select-sm',
                     'id' => 'audit-filter-action',
                 ]) ?>
             </div>
-            <div class="audit-filters__field">
+            <div class="audit-filters__field audit-filters__field--object">
                 <label class="audit-filters__label" for="audit-filter-object">Тип объекта</label>
-                <?= Html::dropDownList('object_type', $filterObjectType, ['' => '— все —'] + $objectTypeLabels, [
+                <?= Html::dropDownList('object_type', $filterObjectType, ['' => '— все —'] + $objectTypeFilterOptions, [
                     'class' => 'form-select form-select-sm',
                     'id' => 'audit-filter-object',
                 ]) ?>
+            </div>
+            <div class="audit-filters__field audit-filters__field--status">
+                <label class="audit-filters__label" for="audit-filter-status">Статус</label>
+                <?= Html::dropDownList('result_status', $filterResultStatus, $statusFilterOptions, [
+                    'class' => 'form-select form-select-sm',
+                    'id' => 'audit-filter-status',
+                ]) ?>
+            </div>
+            <div class="audit-filters__field audit-filters__field--object-id">
+                <label class="audit-filters__label" for="audit-filter-object-id">ID объекта</label>
+                <input type="text" name="object_id" id="audit-filter-object-id"
+                       class="form-control form-control-sm tabular-nums"
+                       value="<?= Html::encode($filterObjectId) ?>"
+                       placeholder="Напр. 42"
+                       autocomplete="off">
             </div>
         </form>
     </div>
@@ -246,6 +223,8 @@ $this->params['breadcrumbs'] = [];
 <?php
 $this->registerJs(
     'window.agGridAuditDataUrl = ' . Json::htmlEncode(Url::to(['audit/get-grid-data'])) . ';' . "\n"
+    . 'window.agGridAuditExportXlsxUrl = ' . Json::htmlEncode(Url::to(['audit/export-xlsx'])) . ';' . "\n"
+    . 'window.agGridAuditExportCsvUrl = ' . Json::htmlEncode(Url::to(['audit/export-csv'])) . ';' . "\n"
     . 'window.AuditLabels = ' . Json::htmlEncode($auditLabels) . ';',
     \yii\web\View::POS_HEAD
 );

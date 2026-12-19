@@ -2,6 +2,7 @@
 
 namespace app\controllers;
 
+use app\components\AuditLog;
 use app\components\InventoryLabelService;
 use app\components\InventoryService;
 use app\models\entities\Equipment;
@@ -49,7 +50,7 @@ class InventoryController extends Controller
                         'allow' => false,
                     ],
                     [
-                        'actions' => ['index', 'view', 'scan', 'update-item', 'export-act', 'labels', 'print-labels'],
+                        'actions' => ['index', 'view', 'scan', 'update-item', 'export-act', 'print-act', 'labels', 'print-labels'],
                         'allow' => true,
                         'roles' => ['@'],
                         'matchCallback' => static function (): bool {
@@ -72,6 +73,7 @@ class InventoryController extends Controller
                     'update-item' => ['POST'],
                     'close' => ['POST'],
                     'export-act' => ['GET'],
+                    'print-act' => ['GET'],
                     'labels' => ['GET'],
                     'print-labels' => ['GET', 'POST'],
                 ],
@@ -405,6 +407,92 @@ class InventoryController extends Controller
                 'inline' => false,
             ]
         );
+    }
+
+    /**
+     * GET: официальная печатная форма сличительной ведомости (акта) инвентаризации (HTML или PDF через Dompdf).
+     */
+    public function actionPrintAct($id, $format = 'html')
+    {
+        $format = strtolower(trim((string) $format));
+        if (!in_array($format, ['html', 'pdf'], true)) {
+            $format = 'html';
+        }
+
+        $campaign = $this->findCampaign((int) $id);
+        $stats = InventoryService::getCampaignStats((int) $campaign->id);
+
+        $items = InventoryItem::find()
+            ->alias('ii')
+            ->with(['equipment', 'expectedLocation', 'actualLocation', 'expectedUser', 'scannedByUser'])
+            ->leftJoin(['el' => Location::tableName()], 'el.id = ii.expected_location_id')
+            ->where(['ii.campaign_id' => (int) $campaign->id])
+            ->orderBy([
+                'el.name' => SORT_ASC,
+                'ii.id' => SORT_ASC,
+            ])
+            ->all();
+
+        $discrepancyStatuses = [
+            InventoryItem::STATUS_SHORTAGE,
+            InventoryItem::STATUS_SURPLUS,
+            InventoryItem::STATUS_MOVED_LOCATION,
+            InventoryItem::STATUS_MOVED_USER,
+            InventoryItem::STATUS_FAULTY,
+        ];
+        $discrepancies = array_values(array_filter(
+            $items,
+            static fn(InventoryItem $item): bool => in_array((string) $item->reconciliation_status, $discrepancyStatuses, true)
+        ));
+
+        $html = $this->renderPartial('print-act', [
+            'campaign' => $campaign,
+            'stats' => $stats,
+            'items' => $items,
+            'discrepancies' => $discrepancies,
+            'format' => $format,
+            'isPdf' => $format === 'pdf',
+        ]);
+
+        AuditLog::log('inventory.export_act_pdf', 'inventory', (int) $campaign->id, 'success', [
+            'format' => $format,
+            'items' => count($items),
+        ]);
+
+        if ($format === 'pdf') {
+            if (!class_exists(\Dompdf\Dompdf::class)) {
+                throw new \RuntimeException('Библиотека Dompdf не установлена.');
+            }
+
+            $options = new \Dompdf\Options();
+            $options->set('isRemoteEnabled', false);
+            $options->set('isPhpEnabled', false);
+            $options->set('defaultFont', 'DejaVu Sans');
+            $options->set('isHtml5ParserEnabled', true);
+
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml($html, 'UTF-8');
+            $dompdf->setPaper('A4', 'landscape');
+            $dompdf->render();
+
+            $safeCode = preg_replace('/[^A-Za-z0-9_\-]+/', '_', (string) $campaign->code);
+            $safeCode = trim((string) $safeCode, '_') ?: ('campaign_' . (int) $campaign->id);
+            $filename = 'inventory_act_' . $safeCode . '_' . date('Ymd') . '.pdf';
+
+            return Yii::$app->response->sendContentAsFile(
+                (string) $dompdf->output(),
+                $filename,
+                [
+                    'mimeType' => 'application/pdf',
+                    'inline' => false,
+                ]
+            );
+        }
+
+        Yii::$app->response->format = Response::FORMAT_RAW;
+        Yii::$app->response->headers->set('Content-Type', 'text/html; charset=UTF-8');
+
+        return $html;
     }
 
     /**

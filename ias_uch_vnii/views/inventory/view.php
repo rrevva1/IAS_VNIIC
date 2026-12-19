@@ -376,11 +376,47 @@ CSS
         </div>
 
         <div class="inv-view-header__actions">
-            <?= Html::a(
-                '<i class="fas fa-file-excel me-1" aria-hidden="true"></i>Акт расхождений (XLSX)',
-                ['export-act', 'id' => (int) $campaign->id],
-                ['class' => 'btn btn-outline-secondary']
-            ) ?>
+            <div class="btn-group">
+                <button type="button"
+                        class="btn btn-outline-secondary dropdown-toggle"
+                        id="invActExportDropdown"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false">
+                    <i class="fas fa-file-lines me-1" aria-hidden="true"></i>Акт / Экспорт
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="invActExportDropdown">
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-print me-2" aria-hidden="true"></i>Печать ведомости (HTML)',
+                            ['print-act', 'id' => (int) $campaign->id, 'format' => 'html'],
+                            [
+                                'class' => 'dropdown-item',
+                                'target' => '_blank',
+                                'rel' => 'noopener',
+                            ]
+                        ) ?>
+                    </li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Скачать акт (PDF)',
+                            ['print-act', 'id' => (int) $campaign->id, 'format' => 'pdf'],
+                            [
+                                'class' => 'dropdown-item',
+                            ]
+                        ) ?>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-file-excel me-2" aria-hidden="true"></i>Ведомость расхождений (Excel .xlsx)',
+                            ['export-act', 'id' => (int) $campaign->id],
+                            [
+                                'class' => 'dropdown-item',
+                            ]
+                        ) ?>
+                    </li>
+                </ul>
+            </div>
             <?= Html::a(
                 '<i class="fas fa-barcode me-1" aria-hidden="true"></i>Наклейки А4',
                 array_filter([

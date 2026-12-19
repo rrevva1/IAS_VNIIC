@@ -13,6 +13,7 @@
  * @var bool $canEditHeader
  * @var array<int, array<string, mixed>> $attachments
  * @var bool $canEditAttachments
+ * @var int[] $postedEquipmentIds
  */
 
 use app\models\entities\EquipmentDelivery;
@@ -74,6 +75,56 @@ $statusBadgeClass = $statusBadgeMap[$model->status] ?? 'arm-view-status--stock';
                 'target' => '_blank',
                 'rel' => 'noopener',
             ]) ?>
+            <div class="btn-group">
+                <button type="button"
+                        class="btn arm-tool-btn arm-view-btn arm-view-btn--close dropdown-toggle"
+                        id="deliveryCardActDropdown"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false">
+                    <i class="fas fa-file-lines" aria-hidden="true"></i> Акт приёмки
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="deliveryCardActDropdown">
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-print me-2" aria-hidden="true"></i>Печать / HTML',
+                            ['print-act', 'id' => (int) $model->id, 'format' => 'html'],
+                            [
+                                'class' => 'dropdown-item',
+                                'target' => '_blank',
+                                'rel' => 'noopener',
+                            ]
+                        ) ?>
+                    </li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Скачать PDF',
+                            ['print-act', 'id' => (int) $model->id, 'format' => 'pdf'],
+                            [
+                                'class' => 'dropdown-item',
+                            ]
+                        ) ?>
+                    </li>
+                </ul>
+            </div>
+            <?php $postedEquipmentIds = $postedEquipmentIds ?? []; ?>
+            <?php if (!$isDraft && $postedEquipmentIds !== []): ?>
+                <?= Html::a(
+                    '<i class="fas fa-barcode" aria-hidden="true"></i> Наклейки А4',
+                    [
+                        '/inventory/print-labels',
+                        'ids' => implode(',', array_slice($postedEquipmentIds, 0, 500)),
+                        'layout' => '3x8',
+                        'format' => 'html',
+                    ],
+                    [
+                        'class' => 'btn arm-tool-btn arm-view-btn arm-view-btn--close',
+                        'id' => 'deliveryCardLabelsBtn',
+                        'target' => '_blank',
+                        'rel' => 'noopener',
+                        'title' => 'Печать штрихкод-наклеек А4 для техники из этой поставки',
+                    ]
+                ) ?>
+            <?php endif; ?>
             <?php if ($isDraft): ?>
                 <?= Html::button('<i class="fas fa-trash" aria-hidden="true"></i> Удалить', [
                     'class' => 'btn arm-tool-btn arm-view-btn arm-view-btn--archive',

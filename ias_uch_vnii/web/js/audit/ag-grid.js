@@ -22,13 +22,18 @@
         'equipment.issue_kit': 'Выдача комплекта ТС',
         'equipment.replace_from_warehouse': 'Замена ТС со склада',
         'equipment.delivery_post': 'Оприходование ТС из поставки',
+        'equipment.passport': 'Печать паспорта ТС',
+        'equipment.export_fleet_summary': 'Экспорт сводного отчёта по парку ТС',
 
         'card.sign': 'Подпись карточки закрепления',
         'delivery.post': 'Проведение поставки',
+        'delivery.export_act': 'Экспорт акта поставки',
+        'inventory.export_act_pdf': 'Экспорт акта инвентаризации (PDF/HTML)',
 
         'task.create': 'Создание заявки',
         'task.update': 'Обновление заявки',
         'task.delete': 'Удаление заявки',
+        'task.change_status': 'Изменение статуса заявки',
         'task.assign_executor': 'Назначение исполнителя заявки',
         'task.update_comment': 'Изменение комментария заявки',
         'attachment.delete': 'Удаление вложения',
@@ -47,6 +52,7 @@
         'user.delete': 'Удаление пользователя',
         'user.profile_update': 'Обновление профиля',
         'user.reset_password': 'Сброс пароля пользователя',
+        'user.password_reset': 'Сброс пароля пользователя',
 
         'software.create': 'Добавление ПО',
         'software.update': 'Изменение ПО',
@@ -61,6 +67,8 @@
         'phone_directory.update': 'Изменение контакта справочника',
         'phone_directory.delete': 'Удаление контакта справочника',
         'phone_directory.sync_from_users': 'Синхронизация справочника',
+
+        'audit.export': 'Экспорт журнала аудита',
     };
 
     var DEFAULT_OBJECT_LABELS = {
@@ -73,6 +81,7 @@
         license: 'Лицензия',
         equipment_software: 'ПО на технике',
         delivery: 'Поставка',
+        equipment_deliveries: 'Поставка',
         card: 'Карточка',
         phone_directory: 'Справочник',
         inventory: 'Инвентаризация',
@@ -102,6 +111,45 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function formatNumber(num) {
+        var n = Number(num);
+        if (!isFinite(n)) {
+            return '0';
+        }
+        try {
+            return n.toLocaleString('ru-RU');
+        } catch (e) {
+            return String(n);
+        }
+    }
+
+    function formatLocalIsoDate(date) {
+        var y = date.getFullYear();
+        var m = String(date.getMonth() + 1).padStart(2, '0');
+        var d = String(date.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+    }
+
+    function computePresetRange(preset) {
+        var today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (preset === 'today') {
+            var iso = formatLocalIsoDate(today);
+            return { from: iso, to: iso };
+        }
+        if (preset === '7d') {
+            var start7 = new Date(today.getTime());
+            start7.setDate(start7.getDate() - 7);
+            return { from: formatLocalIsoDate(start7), to: formatLocalIsoDate(today) };
+        }
+        if (preset === '30d') {
+            var start30 = new Date(today.getTime());
+            start30.setDate(start30.getDate() - 30);
+            return { from: formatLocalIsoDate(start30), to: formatLocalIsoDate(today) };
+        }
+        return { from: '', to: '' };
     }
 
     function getExternalLabels(kind) {
@@ -429,51 +477,123 @@
         columns: 'Колонки', pivotMode: 'Режим сводной таблицы',
     };
 
-    function getDataUrl() {
-        var base = window.agGridAuditDataUrl || '/index.php?r=audit/get-grid-data';
+    function getActiveFilterParams() {
         var params = [];
         var form = document.getElementById('audit-filter-form');
-        if (form) {
-            var from = (form.querySelector('[name="from"]') || {}).value;
-            var to = (form.querySelector('[name="to"]') || {}).value;
-            var actorId = (form.querySelector('[name="actor_id"]') || {}).value;
-            var actionType = (form.querySelector('[name="action_type"]') || {}).value;
-            var objectType = (form.querySelector('[name="object_type"]') || {}).value;
-            if (from) {
-                params.push('from=' + encodeURIComponent(from));
-            }
-            if (to) {
-                params.push('to=' + encodeURIComponent(to));
-            }
-            if (actorId) {
-                params.push('actor_id=' + encodeURIComponent(actorId));
-            }
-            if (actionType) {
-                params.push('action_type=' + encodeURIComponent(actionType));
-            }
-            if (objectType) {
-                params.push('object_type=' + encodeURIComponent(objectType));
+        if (!form) {
+            return params;
+        }
+        var fields = ['from', 'to', 'actor_id', 'action_type', 'object_type', 'result_status', 'object_id'];
+        for (var i = 0; i < fields.length; i++) {
+            var name = fields[i];
+            var el = form.querySelector('[name="' + name + '"]');
+            var val = el ? String(el.value || '').trim() : '';
+            if (val !== '') {
+                params.push(name + '=' + encodeURIComponent(val));
             }
         }
-        if (params.length) {
-            base += (base.indexOf('?') >= 0 ? '&' : '?') + params.join('&');
+        return params;
+    }
+
+    function buildUrlWithFilters(baseUrl) {
+        var params = getActiveFilterParams();
+        if (!params.length) {
+            return baseUrl;
         }
-        return base;
+        return baseUrl + (baseUrl.indexOf('?') >= 0 ? '&' : '?') + params.join('&');
+    }
+
+    function getDataUrl() {
+        var base = window.agGridAuditDataUrl || '/index.php?r=audit/get-grid-data';
+        return buildUrlWithFilters(base);
+    }
+
+    function syncExportLinks() {
+        var xlsxLink = document.getElementById('auditExportXlsx');
+        var csvLink = document.getElementById('auditExportCsv');
+        if (xlsxLink) {
+            var xlsxBase = window.agGridAuditExportXlsxUrl || '/index.php?r=audit/export-xlsx';
+            xlsxLink.setAttribute('href', buildUrlWithFilters(xlsxBase));
+        }
+        if (csvLink) {
+            var csvBase = window.agGridAuditExportCsvUrl || '/index.php?r=audit/export-csv';
+            csvLink.setAttribute('href', buildUrlWithFilters(csvBase));
+        }
+    }
+
+    function updateTotalBadge(state, result) {
+        var badge = document.getElementById('auditTotalBadge');
+        if (!badge) {
+            return;
+        }
+        badge.classList.remove('ias-badge--neutral', 'ias-badge--warn', 'ias-badge--danger');
+
+        if (state === 'loading') {
+            badge.classList.add('ias-badge--neutral');
+            badge.textContent = 'Событий: …';
+            badge.title = 'Загрузка событий…';
+            return;
+        }
+
+        if (state === 'error' || !result || !result.success) {
+            badge.classList.add('ias-badge--danger');
+            badge.textContent = 'Ошибка загрузки';
+            badge.title = (result && result.message) ? String(result.message) : 'Не удалось загрузить события аудита';
+            return;
+        }
+
+        var shown = typeof result.total === 'number' ? result.total : (result.data ? result.data.length : 0);
+        var matched = typeof result.total_matched === 'number' ? result.total_matched : shown;
+        var truncated = Boolean(result.truncated) || matched > shown;
+
+        if (truncated) {
+            badge.classList.add('ias-badge--warn');
+            badge.textContent = 'Событий: ' + formatNumber(shown) + ' из ' + formatNumber(matched);
+            badge.title = 'Показаны последние ' + formatNumber(shown) + ' из ' + formatNumber(matched)
+                + ' записей. Уточните фильтры или выгрузите данные в Excel/CSV.';
+        } else {
+            badge.classList.add('ias-badge--neutral');
+            badge.textContent = 'Событий: ' + formatNumber(matched);
+            badge.title = 'Всего событий по текущим фильтрам';
+        }
+    }
+
+    function syncPresetActiveState() {
+        var fromInput = document.getElementById('audit-filter-from');
+        var toInput = document.getElementById('audit-filter-to');
+        var fromVal = fromInput ? String(fromInput.value || '').trim() : '';
+        var toVal = toInput ? String(toInput.value || '').trim() : '';
+        var buttons = document.querySelectorAll('[data-audit-preset]');
+
+        for (var i = 0; i < buttons.length; i++) {
+            var btn = buttons[i];
+            var preset = btn.getAttribute('data-audit-preset');
+            var range = computePresetRange(preset);
+            var isMatch = (fromVal === range.from && toVal === range.to);
+            btn.classList.toggle('is-active', isMatch);
+            btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        }
     }
 
     function loadGridData() {
         if (!gridApi) {
             return;
         }
+        syncExportLinks();
+        updateTotalBadge('loading');
         fetch(getDataUrl())
             .then(function(r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
             .then(function(result) {
-                if (result.success && result.data) {
+                if (result && result.success && result.data) {
                     gridApi.setGridOption('rowData', result.data);
+                    updateTotalBadge('ok', result);
+                } else {
+                    updateTotalBadge('error', result);
                 }
             })
             .catch(function(err) {
                 console.error('AG Grid (Журнал аудита): ошибка загрузки', err);
+                updateTotalBadge('error', { message: err && err.message ? err.message : '' });
             });
     }
 
@@ -494,10 +614,45 @@
         var searchClear = document.getElementById('auditQuickFilterClear');
         var applyBtn = document.getElementById('auditApplyFilters');
         var refreshBtn = document.getElementById('auditRefreshGrid');
+        var fromInput = document.getElementById('audit-filter-from');
+        var toInput = document.getElementById('audit-filter-to');
+        var exportDropdown = document.getElementById('auditExportDropdown');
+        var exportXlsx = document.getElementById('auditExportXlsx');
+        var exportCsv = document.getElementById('auditExportCsv');
 
         if (form) {
             form.addEventListener('submit', function(e) {
                 e.preventDefault();
+                loadGridData();
+            });
+            form.addEventListener('change', function() {
+                syncExportLinks();
+                syncPresetActiveState();
+            });
+            form.addEventListener('input', function() {
+                syncExportLinks();
+            });
+        }
+
+        if (fromInput) {
+            fromInput.addEventListener('change', syncPresetActiveState);
+        }
+        if (toInput) {
+            toInput.addEventListener('change', syncPresetActiveState);
+        }
+
+        var presetButtons = document.querySelectorAll('[data-audit-preset]');
+        for (var i = 0; i < presetButtons.length; i++) {
+            presetButtons[i].addEventListener('click', function() {
+                var preset = this.getAttribute('data-audit-preset');
+                var range = computePresetRange(preset);
+                if (fromInput) {
+                    fromInput.value = range.from;
+                }
+                if (toInput) {
+                    toInput.value = range.to;
+                }
+                syncPresetActiveState();
                 loadGridData();
             });
         }
@@ -511,6 +666,23 @@
         if (refreshBtn) {
             refreshBtn.addEventListener('click', function() {
                 loadGridData();
+            });
+        }
+
+        if (exportDropdown) {
+            exportDropdown.addEventListener('show.bs.dropdown', syncExportLinks);
+            exportDropdown.addEventListener('click', syncExportLinks);
+        }
+
+        if (exportXlsx) {
+            exportXlsx.addEventListener('click', function() {
+                syncExportLinks();
+            });
+        }
+
+        if (exportCsv) {
+            exportCsv.addEventListener('click', function() {
+                syncExportLinks();
             });
         }
 
@@ -535,6 +707,9 @@
                 searchInput.focus();
             });
         }
+
+        syncPresetActiveState();
+        syncExportLinks();
     }
 
     function init() {
@@ -581,8 +756,8 @@
             onGridReady: function(params) {
                 gridApi = params.api;
                 container.classList.remove('arm-grid-loading');
-                loadGridData();
                 bindCommandBar();
+                loadGridData();
             },
         };
         var createGrid = window.iasCreateGrid || (window.AgGridFilter && window.AgGridFilter.iasCreateGrid);

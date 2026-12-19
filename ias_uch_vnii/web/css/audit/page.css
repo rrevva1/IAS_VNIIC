@@ -1,12 +1,27 @@
 /**
- * «Журнал аудита» — каркас как у «Учёт ТС».
+ * «Журнал аудита» — каркас как у «Учёт ТС», адаптивные фильтры и светлая/тёмная тема.
  */
+
+.audit-page__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+}
+
+.audit-total-badge {
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    padding: 0.25rem 0.6rem;
+    white-space: nowrap;
+}
 
 .audit-command-bar {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .audit-command-bar__top {
@@ -17,30 +32,105 @@
     gap: 0.55rem 0.75rem;
 }
 
+.audit-command-bar__left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.audit-command-bar__left .arm-search {
+    flex: 0 1 250px;
+    min-width: 180px;
+}
+
+.audit-period-presets {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 2px;
+    border-radius: var(--radius-md, 8px);
+    background: var(--bg-subtle, #f2f4f7);
+    border: 1px solid var(--border-default, #e2e8f0);
+    gap: 2px;
+}
+
+.audit-preset-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, #475467);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+    padding: 0.3rem 0.6rem;
+    border-radius: var(--radius-sm, 6px);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.audit-preset-btn:hover {
+    color: var(--text-primary, #101828);
+    background: var(--bg-surface, #ffffff);
+}
+
+.audit-preset-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring, 0 0 0 3px rgba(29, 78, 216, 0.25));
+}
+
+.audit-preset-btn.is-active {
+    background: var(--accent-soft, #eff6ff);
+    color: var(--accent-primary, #1d4ed8);
+    border-color: var(--accent-border, #bfdbfe);
+    font-weight: 600;
+}
+
+.audit-export-dropdown .dropdown-menu {
+    min-width: 11.5rem;
+    font-size: 0.8125rem;
+    z-index: var(--z-dropdown, 400);
+}
+
 .audit-filters {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 0.5rem 0.75rem;
+    grid-template-columns:
+        minmax(120px, 0.95fr)
+        minmax(120px, 0.95fr)
+        minmax(150px, 1.35fr)
+        minmax(160px, 1.45fr)
+        minmax(120px, 1.05fr)
+        minmax(102px, 0.85fr)
+        minmax(86px, 0.75fr);
+    gap: 0.5rem 0.65rem;
     align-items: end;
     margin: 0;
-    padding-top: 0.15rem;
-    border-top: 1px solid #e2e8f0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .audit-filters__field {
     min-width: 0;
 }
 
-.audit-filters__field--wide {
-    grid-column: span 1;
-}
-
 .audit-filters__label {
     display: block;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.25rem;
     font-size: 0.75rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-secondary, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.audit-filters .form-control-sm,
+.audit-filters .form-select-sm {
+    min-width: 0;
+    width: 100%;
 }
 
 .audit-page.arm-page #agGridAuditContainer {
@@ -97,19 +187,53 @@
     --ag-font-family: inherit;
     --ag-row-height: 36px;
     --ag-header-height: 48px;
-    --ag-grid-line-color: #cbd5e1;
+    --ag-grid-line-color: var(--border-strong, #cbd5e1);
     --ag-border-color: var(--ag-grid-line-color);
 }
 
-@media (max-width: 1199.98px) {
+/* 1148px и средние экраны: ровная 2-строчная сетка (4 колонки, Пользователь занимает 2 слота) */
+@media (max-width: 1359.98px) {
+    .audit-filters {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .audit-filters__field--actor {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 991.98px) {
     .audit-filters {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .audit-filters__field--actor {
+        grid-column: span 1;
     }
 }
 
 @media (max-width: 767.98px) {
     .audit-command-bar__top {
-        grid-template-columns: 1fr;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .audit-command-bar__left {
+        width: 100%;
+    }
+
+    .audit-command-bar__left .arm-search {
+        flex: 1 1 100%;
+    }
+
+    .audit-period-presets {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .audit-preset-btn {
+        flex: 1 1 auto;
+        text-align: center;
     }
 
     .audit-command-bar__tools {
@@ -118,5 +242,9 @@
 
     .audit-filters {
         grid-template-columns: 1fr 1fr;
+    }
+
+    .audit-filters__field--actor {
+        grid-column: span 2;
     }
 }

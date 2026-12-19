@@ -66,6 +66,7 @@ class DeliveryController extends Controller
                     'create-draft' => ['POST'],
                     'upload-attachment' => ['POST'],
                     'delete-attachment' => ['POST'],
+                    'print-act' => ['GET'],
                 ],
             ],
         ];
@@ -178,12 +179,30 @@ class DeliveryController extends Controller
             $lineId = (int) $lines[0]->id;
         }
 
+        $postedEquipmentIds = [];
+        if (!$model->isDraft()) {
+            $rawEquipmentIds = EquipmentDeliveryUnit::find()
+                ->alias('u')
+                ->select('u.equipment_id')
+                ->innerJoin(['l' => EquipmentDeliveryLine::tableName()], 'l.id = u.line_id')
+                ->where(['l.delivery_id' => (int) $model->id])
+                ->andWhere(['not', ['u.equipment_id' => null]])
+                ->orderBy(['l.sort_order' => SORT_ASC, 'l.id' => SORT_ASC, 'u.seq_no' => SORT_ASC])
+                ->limit(500)
+                ->column();
+            $postedEquipmentIds = array_values(array_unique(array_filter(
+                array_map('intval', $rawEquipmentIds),
+                static fn(int $eqId): bool => $eqId > 0
+            )));
+        }
+
         return $this->renderAjax('_card_content', array_merge($this->getFormParams($model), [
             'lines' => $lines,
             'lineId' => $lineId,
             'stats' => DeliverySearch::getDeliveryStats((int) $model->id),
             'isDraft' => $model->isDraft(),
             'canEditHeader' => $model->isDraft() || $model->status === EquipmentDelivery::STATUS_POSTED,
+            'postedEquipmentIds' => $postedEquipmentIds,
         ]));
     }
 
@@ -373,6 +392,79 @@ class DeliveryController extends Controller
         );
 
         return $content;
+    }
+
+    /**
+     * GET: печатная форма акта приёмки технических средств (HTML или PDF через Dompdf).
+     */
+    public function actionPrintAct($id, $format = 'html')
+    {
+        $format = strtolower(trim((string) $format));
+        if (!in_array($format, ['html', 'pdf'], true)) {
+            $format = 'html';
+        }
+
+        $model = $this->findModel((int) $id);
+        $lines = EquipmentDeliveryLine::find()
+            ->where(['delivery_id' => (int) $model->id])
+            ->with(['warehouseLocation'])
+            ->orderBy(['sort_order' => SORT_ASC, 'id' => SORT_ASC])
+            ->all();
+
+        $units = EquipmentDeliveryUnit::find()
+            ->alias('u')
+            ->innerJoin(['l' => EquipmentDeliveryLine::tableName()], 'l.id = u.line_id')
+            ->where(['l.delivery_id' => (int) $model->id])
+            ->with(['deliveryLine.warehouseLocation', 'equipment'])
+            ->orderBy(['l.sort_order' => SORT_ASC, 'l.id' => SORT_ASC, 'u.seq_no' => SORT_ASC, 'u.id' => SORT_ASC])
+            ->all();
+
+        $html = $this->renderPartial('print-act', [
+            'model' => $model,
+            'lines' => $lines,
+            'units' => $units,
+            'format' => $format,
+            'isPdf' => $format === 'pdf',
+        ]);
+
+        AuditLog::log('delivery.export_act', 'delivery', (int) $model->id, 'success', [
+            'format' => $format,
+            'units' => count($units),
+        ]);
+
+        if ($format === 'pdf') {
+            if (!class_exists(\Dompdf\Dompdf::class)) {
+                throw new \RuntimeException('Библиотека Dompdf не установлена.');
+            }
+
+            $options = new \Dompdf\Options();
+            $options->set('isRemoteEnabled', false);
+            $options->set('isPhpEnabled', false);
+            $options->set('defaultFont', 'DejaVu Sans');
+            $options->set('isHtml5ParserEnabled', true);
+
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml($html, 'UTF-8');
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+
+            $pdfBinary = (string) $dompdf->output();
+            $filename = 'delivery_act_' . (int) $model->id . '_' . date('Ymd') . '.pdf';
+
+            return Yii::$app->response->sendContentAsFile(
+                $pdfBinary,
+                $filename,
+                [
+                    'mimeType' => 'application/pdf',
+                    'inline' => false,
+                ]
+            );
+        }
+
+        Yii::$app->response->format = Response::FORMAT_RAW;
+        Yii::$app->response->headers->set('Content-Type', 'text/html; charset=UTF-8');
+
+        return $html;
     }
 
     /**

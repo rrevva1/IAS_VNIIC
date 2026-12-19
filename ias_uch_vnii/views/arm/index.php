@@ -113,6 +113,33 @@ $this->title = $pageTitle;
                             'id' => 'btnArmTemplateXlsx',
                         ]) ?>
                     </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><h6 class="dropdown-header">Отчёты по парку</h6></li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-file-excel me-2" aria-hidden="true"></i>Сводный отчёт (Excel .xlsx)',
+                            ['/arm/export-fleet-summary', 'format' => 'xlsx'],
+                            ['class' => 'dropdown-item']
+                        ) ?>
+                    </li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-file-pdf me-2" aria-hidden="true"></i>Сводный отчёт (PDF)',
+                            ['/arm/export-fleet-summary', 'format' => 'pdf'],
+                            ['class' => 'dropdown-item']
+                        ) ?>
+                    </li>
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-print me-2" aria-hidden="true"></i>Сводный отчёт (HTML / печать)',
+                            ['/arm/export-fleet-summary', 'format' => 'html'],
+                            [
+                                'class' => 'dropdown-item',
+                                'target' => '_blank',
+                                'rel' => 'noopener',
+                            ]
+                        ) ?>
+                    </li>
                 </ul>
             </div>
             <?php endif; ?>
