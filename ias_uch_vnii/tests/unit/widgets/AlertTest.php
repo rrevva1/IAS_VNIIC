@@ -4,16 +4,23 @@ namespace tests\unit\widgets;
 
 use app\widgets\Alert;
 use Yii;
+use yii\web\View;
 
 class AlertTest extends \Codeception\Test\Unit
 {
+    protected function _before()
+    {
+        Yii::$app->session->removeAllFlashes();
+        Yii::$app->view->js = [];
+    }
+
     public function testSingleErrorMessage()
     {
         $message = 'This is an error message';
 
         Yii::$app->session->setFlash('error', $message);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($message);
         verify($renderingResult)->stringContainsString('alert-danger');
@@ -30,7 +37,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('error', [$firstMessage, $secondMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstMessage);
         verify($renderingResult)->stringContainsString($secondMessage);
@@ -47,7 +54,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('danger', $message);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($message);
         verify($renderingResult)->stringContainsString('alert-danger');
@@ -64,7 +71,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('danger', [$firstMessage, $secondMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstMessage);
         verify($renderingResult)->stringContainsString($secondMessage);
@@ -81,7 +88,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('success', $message);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($message);
         verify($renderingResult)->stringContainsString('alert-success');
@@ -93,12 +100,12 @@ class AlertTest extends \Codeception\Test\Unit
 
     public function testMultipleSuccessMessages()
     {
-        $firstMessage = 'This is the first danger message';
-        $secondMessage = 'This is the second danger message';
+        $firstMessage = 'This is the first success message';
+        $secondMessage = 'This is the second success message';
 
         Yii::$app->session->setFlash('success', [$firstMessage, $secondMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstMessage);
         verify($renderingResult)->stringContainsString($secondMessage);
@@ -115,7 +122,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('info', $message);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($message);
         verify($renderingResult)->stringContainsString('alert-info');
@@ -132,7 +139,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('info', [$firstMessage, $secondMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstMessage);
         verify($renderingResult)->stringContainsString($secondMessage);
@@ -149,7 +156,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('warning', $message);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($message);
         verify($renderingResult)->stringContainsString('alert-warning');
@@ -166,7 +173,7 @@ class AlertTest extends \Codeception\Test\Unit
 
         Yii::$app->session->setFlash('warning', [$firstMessage, $secondMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstMessage);
         verify($renderingResult)->stringContainsString($secondMessage);
@@ -177,7 +184,8 @@ class AlertTest extends \Codeception\Test\Unit
         verify($renderingResult)->stringNotContainsString('alert-info');
     }
 
-    public function testSingleMixedMessages() {
+    public function testSingleMixedMessages()
+    {
         $errorMessage = 'This is an error message';
         $dangerMessage = 'This is a danger message';
         $successMessage = 'This is a success message';
@@ -190,7 +198,7 @@ class AlertTest extends \Codeception\Test\Unit
         Yii::$app->session->setFlash('info', $infoMessage);
         Yii::$app->session->setFlash('warning', $warningMessage);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($errorMessage);
         verify($renderingResult)->stringContainsString($dangerMessage);
@@ -204,7 +212,8 @@ class AlertTest extends \Codeception\Test\Unit
         verify($renderingResult)->stringContainsString('alert-warning');
     }
 
-    public function testMultipleMixedMessages() {
+    public function testMultipleMixedMessages()
+    {
         $firstErrorMessage = 'This is the first error message';
         $secondErrorMessage = 'This is the second error message';
         $firstDangerMessage = 'This is the first danger message';
@@ -222,7 +231,7 @@ class AlertTest extends \Codeception\Test\Unit
         Yii::$app->session->setFlash('info', [$firstInfoMessage, $secondInfoMessage]);
         Yii::$app->session->setFlash('warning', [$firstWarningMessage, $secondWarningMessage]);
 
-        $renderingResult = Alert::widget();
+        $renderingResult = Alert::widget(['useToast' => false]);
 
         verify($renderingResult)->stringContainsString($firstErrorMessage);
         verify($renderingResult)->stringContainsString($secondErrorMessage);
@@ -239,6 +248,22 @@ class AlertTest extends \Codeception\Test\Unit
         verify($renderingResult)->stringContainsString('alert-success');
         verify($renderingResult)->stringContainsString('alert-info');
         verify($renderingResult)->stringContainsString('alert-warning');
+    }
+
+    public function testDefaultToastModeRegistersScriptAndClearsFlash()
+    {
+        $message = 'Запись успешно сохранена';
+
+        Yii::$app->session->setFlash('success', $message);
+
+        $renderingResult = Alert::widget();
+
+        verify($renderingResult)->equals('');
+        verify(Yii::$app->view->js)->arrayHasKey(View::POS_END);
+        $registeredJs = implode("\n", Yii::$app->view->js[View::POS_END]);
+        verify($registeredJs)->stringContainsString('IASNotify');
+        verify($registeredJs)->stringContainsString($message);
+        verify(Yii::$app->session->getFlash('success'))->empty();
     }
 
     public function testFlashIntegrity()

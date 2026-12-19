@@ -1,11 +1,8 @@
-# Codeception Test Suite Configuration
-
-# suite for unit (internal) tests.
-# RUN `build` COMMAND AFTER ADDING/REMOVING MODULES.
-
+# Codeception Test Suite Configuration — Unit & Integration tests
 actor: UnitTester
 modules:
     enabled:
-      - Asserts
-      - Yii2:
+        - Asserts
+        - Yii2:
             part: [orm, email, fixtures]
+            cleanup: true

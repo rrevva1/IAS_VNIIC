@@ -27,6 +27,7 @@ ias_uch_vnii/runtime/*
 ias_uch_vnii/runtime/.local_keys.php
 !ias_uch_vnii/runtime/.gitignore
 ias_uch_vnii/web/assets/
+ias_uch_vnii/tests/_support/_generated/
 ias_uch_vnii/.env
 
 # Материалы ВКР (локальный каталог вне репозитория)

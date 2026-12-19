@@ -1,0 +1,188 @@
+# ==============================================================================
+# Corporate GitLab CI Pipeline — IAS UTS (FGUP "VNII "Tsentr")
+# ==============================================================================
+# Designed for isolated intranet / air-gapped runners:
+#   - Override PHP_IMAGE, NODE_IMAGE, POSTGRES_IMAGE via GitLab CI/CD Variables
+#     to point at your internal container registry (e.g. registry.corp.local/...).
+#   - Zero internet access is required when PHP_IMAGE is pre-baked with PHP 8.3
+#     (pdo_pgsql, gd, mbstring, zip, intl, xml, openssl) and ias_uch_vnii/vendor
+#     is pre-baked or restored from internal cache/artifact.
+#
+# Documented CI/CD Variables:
+#   PHP_IMAGE                 Internal/base PHP 8.3 CLI image (default: php:8.3-cli)
+#   NODE_IMAGE                Internal/base Node.js image for JS syntax check
+#   POSTGRES_IMAGE            PostgreSQL 16/17 service image (default: postgres:16-alpine)
+#   DB_HOST                   PostgreSQL service hostname (default: postgres)
+#   DB_PORT                   PostgreSQL port (default: 5432)
+#   DB_NAME                   Base PostgreSQL database name (default: ias_vniic)
+#   DB_TEST_NAME              Isolated test database name read by config/test_db.php
+#   DB_USER                   PostgreSQL user (default: postgres)
+#   DB_PASSWORD               PostgreSQL password (use CI secret / masked var in prod CI)
+#   YII_COOKIE_VALIDATION_KEY Ephemeral cookie validation key for CI runs
+#   EQUIPMENT_SECRET_KEY      Ephemeral 64-hex AES key for EquipmentSecretService tests
+# ==============================================================================
+
+stages:
+  - lint
+  - security
+  - test
+
+variables:
+  PHP_IMAGE: "php:8.3-cli"
+  NODE_IMAGE: "node:20-alpine"
+  POSTGRES_IMAGE: "postgres:16-alpine"
+  APP_DIR: "ias_uch_vnii"
+  YII_ENV: "test"
+  YII_DEBUG: "1"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  DB_NAME: "ias_vniic_test"
+  DB_TEST_NAME: "ias_vniic_test"
+  DB_USER: "postgres"
+  DB_PASSWORD: "ci_test_postgres_password"
+  POSTGRES_DB: "ias_vniic_test"
+  POSTGRES_USER: "postgres"
+  POSTGRES_PASSWORD: "ci_test_postgres_password"
+  YII_COOKIE_VALIDATION_KEY: "ci-ephemeral-cookie-validation-key-not-for-prod"
+  EQUIPMENT_SECRET_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+default:
+  interruptible: true
+
+# ------------------------------------------------------------------------------
+# Stage 1: Linting (PHP & JS)
+# ------------------------------------------------------------------------------
+lint:php:
+  stage: lint
+  image: $PHP_IMAGE
+  script:
+    - |
+      set -euo pipefail
+      cd "$APP_DIR"
+      FAILED=0
+      COUNT=0
+      for dir in controllers models components commands views tests config; do
+        if [ -d "$dir" ]; then
+          while IFS= read -r -d '' file; do
+            COUNT=$((COUNT + 1))
+            if ! php -l "$file" >/dev/null; then
+              FAILED=$((FAILED + 1))
+            fi
+          done < <(find "$dir" -type f -name '*.php' -not -path '*/vendor/*' -not -path '*/runtime/*' -print0)
+        fi
+      done
+      echo "Checked $COUNT PHP files (failures: $FAILED)"
+      test "$FAILED" -eq 0
+
+lint:js:
+  stage: lint
+  image: $NODE_IMAGE
+  script:
+    - |
+      set -euo pipefail
+      cd "$APP_DIR"
+      FAILED=0
+      COUNT=0
+      for dir in web/js web/layouts/js; do
+        if [ -d "$dir" ]; then
+          while IFS= read -r file; do
+            COUNT=$((COUNT + 1))
+            if ! node --check "$file"; then
+              FAILED=$((FAILED + 1))
+            fi
+          done < <(find "$dir" -type f -name '*.js')
+        fi
+      done
+      echo "Checked $COUNT JS files (failures: $FAILED)"
+      test "$FAILED" -eq 0
+
+# ------------------------------------------------------------------------------
+# Stage 2: Security & Intranet Offline Gate
+# ------------------------------------------------------------------------------
+security:offline-and-secrets:
+  stage: security
+  image: $PHP_IMAGE
+  script:
+    - |
+      set -euo pipefail
+      echo "[1/3] Checking zero external CDN links (intranet offline policy)..."
+      CDN_REGEX='cdnjs\.cloudflare\.com|fonts\.googleapis\.com|unpkg\.com|cdn\.jsdelivr\.net|stackpath\.bootstrapcdn\.com'
+      if grep -rnEi "$CDN_REGEX" \
+        "$APP_DIR/views" \
+        "$APP_DIR/assets" \
+        "$APP_DIR/web/css" \
+        "$APP_DIR/web/js" \
+        "$APP_DIR/web/layouts" 2>/dev/null; then
+        echo "ERROR: External CDN reference detected!"
+        exit 1
+      fi
+      echo "OK: Zero external CDN references found."
+
+      echo "[2/3] Checking tracked config PHP files for hardcoded secrets..."
+      SECRET_FOUND=0
+      for cfg in "$APP_DIR"/config/*.php; do
+        base="$(basename "$cfg")"
+        if [ "$base" = "test.php" ] || [[ "$base" == *-local.php ]]; then
+          continue
+        fi
+        if grep -nE "['\"]cookieValidationKey['\"]\s*=>\s*['\"][^'\"]+['\"]" "$cfg" | grep -vE '^\s*[0-9]+:\s*(//|#|\*)'; then
+          echo "ERROR: Hardcoded cookieValidationKey in $cfg"
+          SECRET_FOUND=1
+        fi
+        if grep -nE "['\"]password['\"]\s*=>\s*['\"][^'\"]+['\"]" "$cfg" | grep -vE '^\s*[0-9]+:\s*(//|#|\*)'; then
+          echo "ERROR: Hardcoded DB password in $cfg"
+          SECRET_FOUND=1
+        fi
+        if grep -nE "(putenv\s*\(\s*['\"]|define\s*\(\s*['\"]|\\\$?)(DB_PASSWORD|EQUIPMENT_SECRET_KEY)\s*[=,]" "$cfg" | grep -E "['\"][^'\"]+['\"]" | grep -vE '^\s*[0-9]+:\s*(//|#|\*)'; then
+          echo "ERROR: Hardcoded DB_PASSWORD or EQUIPMENT_SECRET_KEY in $cfg"
+          SECRET_FOUND=1
+        fi
+      done
+      test "$SECRET_FOUND" -eq 0
+      echo "OK: Config files clean."
+
+      echo "[3/3] Checking .gitignore coverage for .env and runtime/.local_keys.php..."
+      grep -qE '(^|/)\.env$' .gitignore
+      grep -q 'runtime/\.local_keys\.php' .gitignore
+      if command -v git >/dev/null 2>&1 && [ -d .git ]; then
+        git check-ignore -q "$APP_DIR/.env"
+        git check-ignore -q "$APP_DIR/runtime/.local_keys.php"
+        test -z "$(git ls-files "$APP_DIR/.env" "$APP_DIR/runtime/.local_keys.php" "$APP_DIR/config/secrets-local.php")"
+      fi
+      echo "OK: Secret files properly gitignored."
+
+# ------------------------------------------------------------------------------
+# Stage 3: Automated Tests (Codeception Unit & Functional + PostgreSQL)
+# ------------------------------------------------------------------------------
+test:codeception:
+  stage: test
+  image: $PHP_IMAGE
+  services:
+    - name: $POSTGRES_IMAGE
+      alias: postgres
+  before_script:
+    - |
+      set -euo pipefail
+      mkdir -p "$APP_DIR/runtime" "$APP_DIR/web/assets" "$APP_DIR/tests/_output"
+      if [ ! -f "$APP_DIR/vendor/autoload.php" ]; then
+        echo "ERROR: $APP_DIR/vendor/autoload.php not found. Use a pre-baked intranet image or cached vendor/."
+        exit 1
+      fi
+      if command -v psql >/dev/null 2>&1 && [ -f db/_dump_schema.sql ]; then
+        export PGPASSWORD="$DB_PASSWORD"
+        psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_TEST_NAME" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS tech_accounting;"
+        psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_TEST_NAME" -v ON_ERROR_STOP=1 -f db/_dump_schema.sql
+      fi
+  script:
+    - |
+      set -euo pipefail
+      cd "$APP_DIR"
+      php yii migrate --interactive=0
+      php vendor/bin/codecept run unit,functional --no-interaction --xml
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - ias_uch_vnii/tests/_output/
+    reports:
+      junit: ias_uch_vnii/tests/_output/report.xml

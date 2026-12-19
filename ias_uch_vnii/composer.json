@@ -53,7 +53,12 @@
         "post-create-project-cmd": [
             "yii\\composer\\Installer::postCreateProject",
             "yii\\composer\\Installer::postInstall"
-        ]
+        ],
+        "lint:php": "@php -r \"$dirs=['controllers','models','components','commands','views','tests','config']; $err=0; foreach($dirs as $d){if(!is_dir($d))continue; $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS)); foreach($it as $f){if($f->getExtension()!=='php')continue; $out=[]; exec(PHP_BINARY.' -l '.escapeshellarg($f->getPathname()).' 2>&1',$out,$rc); if($rc!==0){echo implode(PHP_EOL,$out).PHP_EOL; $err++;}}} exit($err?1:0);\"",
+        "lint:js": "node -e \"const fs=require('fs'),path=require('path'),cp=require('child_process');const dirs=['web/js','web/layouts/js'];let err=0;const walk=d=>{if(!fs.existsSync(d))return;for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())walk(p);else if(e.name.endsWith('.js')){const r=cp.spawnSync(process.execPath,['--check',p],{stdio:'inherit'});if(r.status!==0)err++;}}};dirs.forEach(walk);process.exit(err?1:0);\"",
+        "test:unit": "@php vendor/codeception/codeception/codecept run unit --no-interaction",
+        "test:functional": "@php vendor/codeception/codeception/codecept run functional --no-interaction",
+        "test": "@php vendor/codeception/codeception/codecept run unit,functional --no-interaction"
     },
     "extra": {
         "yii\\composer\\Installer::postCreateProject": {
