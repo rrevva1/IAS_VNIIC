@@ -56,7 +56,13 @@
     --ag-font-family: inherit;
     --ag-row-height: 36px;
     --ag-header-height: 48px;
-    --ag-grid-line-color: #cbd5e1;
+    --ag-background-color: var(--bg-surface, #ffffff);
+    --ag-foreground-color: var(--text-primary, #101828);
+    --ag-secondary-foreground-color: var(--text-secondary, #475569);
+    --ag-header-background-color: var(--bg-subtle, #e8eef4);
+    --ag-header-foreground-color: var(--text-primary, #1e293b);
+    --ag-row-hover-color: var(--accent-soft, #f1f5f9);
+    --ag-grid-line-color: var(--border-default, #cbd5e1);
     --ag-border-color: var(--ag-grid-line-color);
 }
 
@@ -74,7 +80,7 @@
 }
 
 .references-page .ref-link-edit {
-    color: var(--arm-text, #0f172a);
+    color: var(--arm-text, var(--text-primary, #0f172a));
     text-decoration: none;
     font-weight: inherit;
     cursor: pointer;

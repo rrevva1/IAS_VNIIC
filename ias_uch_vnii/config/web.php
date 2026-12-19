@@ -118,6 +118,7 @@ $config = [
         ],
         'db' => $db,
         'assetManager' => [
+            'appendTimestamp' => true,
             'bundles' => [
                 // Highcharts: скрипты в npm пакете лежат в подпапке package/
                 'miloschuman\highcharts\HighchartsAsset' => [

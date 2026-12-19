@@ -86,13 +86,29 @@ $hasCreateDropdown = !$isGuest && ($isAdmin || $isSupportStaff || $canAccessArm)
         (function () {
             try {
                 var root = document.documentElement;
-                var theme = window.localStorage ? window.localStorage.getItem('ias_theme') : null;
-                var density = window.localStorage ? window.localStorage.getItem('ias_density') : null;
-                root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+                var ls = window.localStorage;
+                var mode = ls ? ls.getItem('ias_theme_mode') : null;
+                if (mode !== 'dark' && mode !== 'light' && mode !== 'system') {
+                    var legacy = ls ? ls.getItem('ias_theme') : null;
+                    mode = (legacy === 'dark' || legacy === 'light') ? legacy : 'light';
+                }
+                var theme = mode === 'system'
+                    ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+                    : mode;
+                var preset = ls ? ls.getItem('ias_theme_preset') : null;
+                var validPresets = { antigravity: 1, 'tokyo-night': 1, slate: 1, solarized: 1, emerald: 1, stone: 1 };
+                if (!preset || !validPresets[preset]) {
+                    preset = 'antigravity';
+                }
+                var density = ls ? ls.getItem('ias_density') : null;
+                root.setAttribute('data-theme', theme);
+                root.setAttribute('data-theme-preset', preset);
                 root.setAttribute('data-density', density === 'compact' ? 'compact' : 'comfortable');
             } catch (e) {
-                document.documentElement.setAttribute('data-theme', 'light');
-                document.documentElement.setAttribute('data-density', 'comfortable');
+                var r = document.documentElement;
+                r.setAttribute('data-theme', 'light');
+                r.setAttribute('data-theme-preset', 'antigravity');
+                r.setAttribute('data-density', 'comfortable');
             }
         })();
     </script>

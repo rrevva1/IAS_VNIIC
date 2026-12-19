@@ -1,7 +1,145 @@
 // JavaScript для страницы статистики
+const statsChartInstances = [];
+
+function getCssToken(name, fallback) {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name);
+    return (val && val.trim()) || fallback;
+}
+
+function getStatsChartThemeOptions() {
+    const bgSurface = getCssToken('--bg-surface', '#ffffff');
+    const bgElevated = getCssToken('--bg-elevated', '#ffffff');
+    const borderDefault = getCssToken('--border-default', '#e2e8f0');
+    const textPrimary = getCssToken('--text-primary', '#0f172a');
+    const textSecondary = getCssToken('--text-secondary', '#475569');
+    const textMuted = getCssToken('--text-muted', '#64748b');
+    const chartLabel = getCssToken('--chart-label', textSecondary);
+    const chartValue = getCssToken('--chart-value', textPrimary);
+    const chartGridLine = getCssToken('--chart-grid-line', borderDefault);
+    const barPrimary = getCssToken('--chart-bar-primary', '#3b82f6');
+    const barPrimaryEnd = getCssToken('--chart-bar-primary-end', '#2563eb');
+    const barSuccess = getCssToken('--chart-bar-success', '#22c55e');
+    const barWarn = getCssToken('--chart-bar-warn', '#f59e0b');
+    const barDanger = getCssToken('--chart-bar-danger', '#ef4444');
+    const statusInfoFg = getCssToken('--status-info-fg', '#0ea5e9');
+
+    return {
+        colors: [barPrimary, barSuccess, barWarn, barDanger, barPrimaryEnd, statusInfoFg],
+        chart: {
+            backgroundColor: bgSurface,
+            style: {
+                fontFamily: 'inherit',
+                color: textPrimary
+            }
+        },
+        title: {
+            style: {
+                color: textPrimary,
+                fontWeight: '600'
+            }
+        },
+        subtitle: {
+            style: {
+                color: textSecondary
+            }
+        },
+        xAxis: {
+            gridLineColor: chartGridLine,
+            lineColor: borderDefault,
+            tickColor: borderDefault,
+            labels: {
+                style: {
+                    color: chartLabel
+                }
+            },
+            title: {
+                style: {
+                    color: textSecondary
+                }
+            }
+        },
+        yAxis: {
+            gridLineColor: chartGridLine,
+            lineColor: borderDefault,
+            tickColor: borderDefault,
+            labels: {
+                style: {
+                    color: chartLabel
+                }
+            },
+            title: {
+                style: {
+                    color: textSecondary
+                }
+            }
+        },
+        legend: {
+            itemStyle: {
+                color: textSecondary,
+                fontWeight: '500'
+            },
+            itemHoverStyle: {
+                color: textPrimary
+            },
+            itemHiddenStyle: {
+                color: textMuted
+            }
+        },
+        tooltip: {
+            backgroundColor: bgElevated,
+            borderColor: borderDefault,
+            style: {
+                color: textPrimary
+            }
+        },
+        plotOptions: {
+            pie: {
+                borderColor: bgSurface,
+                dataLabels: {
+                    color: chartValue,
+                    style: {
+                        color: chartValue,
+                        textOutline: 'none'
+                    }
+                }
+            },
+            series: {
+                dataLabels: {
+                    color: chartValue,
+                    style: {
+                        color: chartValue,
+                        textOutline: 'none'
+                    }
+                }
+            }
+        }
+    };
+}
+
+function applyThemeToCharts() {
+    if (typeof Highcharts === 'undefined') return;
+    const themeOptions = getStatsChartThemeOptions();
+    if (typeof Highcharts.setOptions === 'function') {
+        Highcharts.setOptions(themeOptions);
+    }
+    statsChartInstances.forEach(chart => {
+        if (chart && !chart.renderer?.forExport && typeof chart.update === 'function') {
+            try {
+                chart.update(themeOptions, true, false);
+            } catch (e) {
+                // ignore destroyed chart instances
+            }
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     // Инициализация графиков
     initCharts();
+    
+    // Подписка на смену темы / палитры
+    document.addEventListener('ias:prefs-changed', applyThemeToCharts);
+    window.addEventListener('ias:prefs-changed', applyThemeToCharts);
     
     // Инициализация фильтров
     initFilters();
@@ -16,6 +154,9 @@ document.addEventListener('DOMContentLoaded', function() {
 function initCharts() {
     // Инициализация графиков Highcharts
     if (typeof Highcharts !== 'undefined') {
+        if (typeof Highcharts.setOptions === 'function') {
+            Highcharts.setOptions(getStatsChartThemeOptions());
+        }
         initTasksChart();
         initStatusChart();
         initTimelineChart();
@@ -25,52 +166,62 @@ function initCharts() {
 function initTasksChart() {
     const chartData = getChartData('tasks-chart');
     if (!chartData) return;
+    const theme = getStatsChartThemeOptions();
     
-    Highcharts.chart('tasks-chart', {
+    const chart = Highcharts.chart('tasks-chart', {
+        colors: theme.colors,
         chart: {
             type: 'line',
-            height: 400
+            height: 400,
+            backgroundColor: theme.chart.backgroundColor
         },
         title: {
-            text: 'Динамика заявок по времени'
+            text: 'Динамика заявок по времени',
+            style: theme.title.style
         },
-        xAxis: {
+        xAxis: Object.assign({}, theme.xAxis, {
             categories: chartData.categories,
             title: {
-                text: 'Период'
+                text: 'Период',
+                style: theme.xAxis.title.style
             }
-        },
-        yAxis: {
+        }),
+        yAxis: Object.assign({}, theme.yAxis, {
             title: {
-                text: 'Количество заявок'
+                text: 'Количество заявок',
+                style: theme.yAxis.title.style
             }
-        },
+        }),
         series: chartData.series,
-        legend: {
-            enabled: true
-        },
-        tooltip: {
+        legend: Object.assign({ enabled: true }, theme.legend),
+        tooltip: Object.assign({
             shared: true,
             crosshairs: true
-        },
+        }, theme.tooltip),
         credits: {
             enabled: false
         }
     });
+    statsChartInstances.push(chart);
 }
 
 function initStatusChart() {
     const chartData = getChartData('status-chart');
     if (!chartData) return;
+    const theme = getStatsChartThemeOptions();
     
-    Highcharts.chart('status-chart', {
+    const chart = Highcharts.chart('status-chart', {
+        colors: theme.colors,
         chart: {
             type: 'pie',
-            height: 400
+            height: 400,
+            backgroundColor: theme.chart.backgroundColor
         },
         title: {
-            text: 'Распределение заявок по статусам'
+            text: 'Распределение заявок по статусам',
+            style: theme.title.style
         },
+        plotOptions: theme.plotOptions,
         series: [{
             name: 'Заявки',
             data: chartData.data,
@@ -78,52 +229,59 @@ function initStatusChart() {
             innerSize: '40%',
             dataLabels: {
                 enabled: true,
-                format: '{point.name}: {point.y} ({point.percentage:.1f}%)'
+                format: '{point.name}: {point.y} ({point.percentage:.1f}%)',
+                style: theme.plotOptions.pie.dataLabels.style
             }
         }],
-        tooltip: {
+        tooltip: Object.assign({
             pointFormat: '{series.name}: <b>{point.y}</b> ({point.percentage:.1f}%)'
-        },
+        }, theme.tooltip),
         credits: {
             enabled: false
         }
     });
+    statsChartInstances.push(chart);
 }
 
 function initTimelineChart() {
     const chartData = getChartData('timeline-chart');
     if (!chartData) return;
+    const theme = getStatsChartThemeOptions();
     
-    Highcharts.chart('timeline-chart', {
+    const chart = Highcharts.chart('timeline-chart', {
+        colors: theme.colors,
         chart: {
             type: 'column',
-            height: 400
+            height: 400,
+            backgroundColor: theme.chart.backgroundColor
         },
         title: {
-            text: 'Статистика по месяцам'
+            text: 'Статистика по месяцам',
+            style: theme.title.style
         },
-        xAxis: {
+        xAxis: Object.assign({}, theme.xAxis, {
             categories: chartData.categories,
             title: {
-                text: 'Месяц'
+                text: 'Месяц',
+                style: theme.xAxis.title.style
             }
-        },
-        yAxis: {
+        }),
+        yAxis: Object.assign({}, theme.yAxis, {
             title: {
-                text: 'Количество заявок'
+                text: 'Количество заявок',
+                style: theme.yAxis.title.style
             }
-        },
+        }),
         series: chartData.series,
-        legend: {
-            enabled: true
-        },
-        tooltip: {
+        legend: Object.assign({ enabled: true }, theme.legend),
+        tooltip: Object.assign({
             shared: true
-        },
+        }, theme.tooltip),
         credits: {
             enabled: false
         }
     });
+    statsChartInstances.push(chart);
 }
 
 function initFilters() {

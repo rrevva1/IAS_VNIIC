@@ -6,7 +6,59 @@
     'use strict';
 
     var THEME_KEY = 'ias_theme';
+    var THEME_MODE_KEY = 'ias_theme_mode';
+    var THEME_PRESET_KEY = 'ias_theme_preset';
     var DENSITY_KEY = 'ias_density';
+
+    var PRESETS = [
+        {
+            id: 'antigravity',
+            label: 'Antigravity',
+            lightLabel: 'Antigravity Light',
+            darkLabel: 'Antigravity Dark',
+            keywords: 'antigravity графит стандартная по умолчанию default'
+        },
+        {
+            id: 'tokyo-night',
+            label: 'Tokyo Night',
+            lightLabel: 'Tokyo Day',
+            darkLabel: 'Tokyo Night',
+            keywords: 'tokyo night day токио индиго ночь'
+        },
+        {
+            id: 'slate',
+            label: 'Сланцевая',
+            lightLabel: 'Polar Snow',
+            darkLabel: 'Nord Slate',
+            keywords: 'slate nord сланцевая норд полярная арктика'
+        },
+        {
+            id: 'solarized',
+            label: 'Solarized',
+            lightLabel: 'Solarized Paper',
+            darkLabel: 'Solarized Teal',
+            keywords: 'solarized соляризд бирюзовая бумага глаза'
+        },
+        {
+            id: 'emerald',
+            label: 'Изумрудная',
+            lightLabel: 'Soft Sage',
+            darkLabel: 'Pine Graphite',
+            keywords: 'emerald sage изумрудная зеленая зелёная шалфей хвойная'
+        },
+        {
+            id: 'stone',
+            label: 'Камень',
+            lightLabel: 'Warm Stone',
+            darkLabel: 'Matte Charcoal',
+            keywords: 'stone warm charcoal теплый тёплый графит камень'
+        }
+    ];
+
+    var PRESET_IDS = PRESETS.map(function (item) { return item.id; });
+    var currentMode = null;
+    var currentPreset = null;
+    var mediaQuery = null;
 
     function safeGetStorage(key) {
         try {
@@ -26,20 +78,108 @@
         }
     }
 
+    function getSystemTheme() {
+        try {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                return 'dark';
+            }
+        } catch (e) {
+            // ignore
+        }
+        return 'light';
+    }
+
     function normalizeTheme(value) {
         return value === 'dark' ? 'dark' : 'light';
+    }
+
+    function normalizeMode(value) {
+        if (value === 'dark' || value === 'light' || value === 'system') {
+            return value;
+        }
+        return 'light';
+    }
+
+    function normalizePreset(value) {
+        if (typeof value === 'string' && PRESET_IDS.indexOf(value) !== -1) {
+            return value;
+        }
+        return 'antigravity';
     }
 
     function normalizeDensity(value) {
         return value === 'compact' ? 'compact' : 'comfortable';
     }
 
-    function getTheme() {
+    function resolveThemeFromMode(mode) {
+        var m = normalizeMode(mode);
+        if (m === 'system') {
+            return getSystemTheme();
+        }
+        return m;
+    }
+
+    function readStoredMode() {
+        var storedMode = safeGetStorage(THEME_MODE_KEY);
+        if (storedMode === 'dark' || storedMode === 'light' || storedMode === 'system') {
+            return storedMode;
+        }
+        // Бесшовная миграция со старого ключа ias_theme
+        var legacyTheme = safeGetStorage(THEME_KEY);
+        if (legacyTheme === 'dark' || legacyTheme === 'light') {
+            return legacyTheme;
+        }
+        return 'light';
+    }
+
+    function readStoredPreset() {
+        return normalizePreset(safeGetStorage(THEME_PRESET_KEY));
+    }
+
+    function getMode() {
+        if (currentMode === 'dark' || currentMode === 'light' || currentMode === 'system') {
+            return currentMode;
+        }
+        return readStoredMode();
+    }
+
+    function getPreset() {
+        if (currentPreset && PRESET_IDS.indexOf(currentPreset) !== -1) {
+            return currentPreset;
+        }
+        var attr = document.documentElement.getAttribute('data-theme-preset');
+        if (attr && PRESET_IDS.indexOf(attr) !== -1) {
+            return attr;
+        }
+        return readStoredPreset();
+    }
+
+    function getResolvedTheme() {
+        var mode = getMode();
+        if (mode === 'system') {
+            return getSystemTheme();
+        }
         var attr = document.documentElement.getAttribute('data-theme');
         if (attr === 'dark' || attr === 'light') {
             return attr;
         }
-        return normalizeTheme(safeGetStorage(THEME_KEY));
+        return resolveThemeFromMode(mode);
+    }
+
+    function getTheme() {
+        return getResolvedTheme();
+    }
+
+    function getPresets() {
+        return PRESETS.map(function (p) {
+            return {
+                id: p.id,
+                label: p.label,
+                lightLabel: p.lightLabel,
+                darkLabel: p.darkLabel,
+                keywords: p.keywords
+            };
+        });
     }
 
     function getDensity() {
@@ -54,7 +194,7 @@
         return normalizeDensity(density || getDensity()) === 'compact' ? 34 : 44;
     }
 
-    function updateSidebarControls(theme, density) {
+    function updateSidebarControls(theme, mode, preset, density) {
         var isDark = theme === 'dark';
         var isCompact = density === 'compact';
 
@@ -79,6 +219,24 @@
             if (tLabel) {
                 tLabel.textContent = isDark ? 'Тёмная' : 'Светлая';
             }
+        }
+
+        var modeBtns = document.querySelectorAll('[data-ias-set-mode]');
+        for (var m = 0; m < modeBtns.length; m++) {
+            var mBtn = modeBtns[m];
+            var btnMode = mBtn.getAttribute('data-ias-set-mode');
+            var modeActive = btnMode === mode;
+            mBtn.setAttribute('aria-pressed', modeActive ? 'true' : 'false');
+            mBtn.classList.toggle('is-active', modeActive);
+        }
+
+        var presetBtns = document.querySelectorAll('[data-ias-set-preset]');
+        for (var p = 0; p < presetBtns.length; p++) {
+            var pBtn = presetBtns[p];
+            var btnPreset = pBtn.getAttribute('data-ias-set-preset');
+            var presetActive = btnPreset === preset;
+            pBtn.setAttribute('aria-pressed', presetActive ? 'true' : 'false');
+            pBtn.classList.toggle('is-active', presetActive);
         }
 
         var densityBtns = document.querySelectorAll('[data-ias-toggle-density]');
@@ -128,9 +286,11 @@
         }
     }
 
-    function dispatchPrefsChanged(theme, density, changed) {
+    function dispatchPrefsChanged(theme, mode, preset, density, changed) {
         var detail = {
             theme: theme,
+            mode: mode,
+            preset: preset,
             density: density,
             rowHeight: getRowHeight(density),
             changed: changed || 'all'
@@ -145,41 +305,59 @@
         }
     }
 
-    function applyPrefs(theme, density, options) {
+    function applyPrefs(mode, preset, density, options) {
         var opts = options || {};
-        var nextTheme = normalizeTheme(theme);
+        var nextMode = normalizeMode(mode);
+        var nextPreset = normalizePreset(preset);
+        var nextTheme = resolveThemeFromMode(nextMode);
         var nextDensity = normalizeDensity(density);
         var root = document.documentElement;
 
+        currentMode = nextMode;
+        currentPreset = nextPreset;
+
         root.setAttribute('data-theme', nextTheme);
+        root.setAttribute('data-theme-preset', nextPreset);
         root.setAttribute('data-density', nextDensity);
 
         if (opts.persist !== false) {
+            safeSetStorage(THEME_MODE_KEY, nextMode);
+            safeSetStorage(THEME_PRESET_KEY, nextPreset);
             safeSetStorage(THEME_KEY, nextTheme);
             safeSetStorage(DENSITY_KEY, nextDensity);
         }
 
-        updateSidebarControls(nextTheme, nextDensity);
+        updateSidebarControls(nextTheme, nextMode, nextPreset, nextDensity);
 
         if (opts.notify !== false) {
             if (opts.changed === 'density' || opts.changed === 'all') {
                 recalcAgGridRowHeights();
             }
-            dispatchPrefsChanged(nextTheme, nextDensity, opts.changed || 'all');
+            dispatchPrefsChanged(nextTheme, nextMode, nextPreset, nextDensity, opts.changed || 'all');
         }
     }
 
+    function setMode(mode) {
+        applyPrefs(mode, getPreset(), getDensity(), { persist: true, notify: true, changed: 'mode' });
+        return getMode();
+    }
+
+    function setPreset(preset) {
+        applyPrefs(getMode(), preset, getDensity(), { persist: true, notify: true, changed: 'preset' });
+        return getPreset();
+    }
+
     function setTheme(theme) {
-        applyPrefs(theme, getDensity(), { persist: true, notify: true, changed: 'theme' });
-        return getTheme();
+        applyPrefs(normalizeTheme(theme), getPreset(), getDensity(), { persist: true, notify: true, changed: 'theme' });
+        return getResolvedTheme();
     }
 
     function toggleTheme() {
-        return setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+        return setTheme(getResolvedTheme() === 'dark' ? 'light' : 'dark');
     }
 
     function setDensity(density) {
-        applyPrefs(getTheme(), density, { persist: true, notify: true, changed: 'density' });
+        applyPrefs(getMode(), getPreset(), density, { persist: true, notify: true, changed: 'density' });
         return getDensity();
     }
 
@@ -191,13 +369,20 @@
         getTheme: getTheme,
         setTheme: setTheme,
         toggleTheme: toggleTheme,
+        getMode: getMode,
+        setMode: setMode,
+        getPreset: getPreset,
+        setPreset: setPreset,
+        getResolvedTheme: getResolvedTheme,
+        getPresets: getPresets,
         getDensity: getDensity,
         setDensity: setDensity,
         toggleDensity: toggleDensity,
         getRowHeight: getRowHeight,
         apply: function () {
             applyPrefs(
-                normalizeTheme(safeGetStorage(THEME_KEY)),
+                readStoredMode(),
+                readStoredPreset(),
                 normalizeDensity(safeGetStorage(DENSITY_KEY)),
                 { persist: false, notify: false }
             );
@@ -476,13 +661,31 @@
        Инициализация переключателей в сайдбаре
        ====================================================================== */
     function initPrefsUI() {
-        var theme = normalizeTheme(safeGetStorage(THEME_KEY));
+        var storedMode = safeGetStorage(THEME_MODE_KEY);
+        var legacyTheme = safeGetStorage(THEME_KEY);
+        var mode = readStoredMode();
+        var preset = readStoredPreset();
         var density = normalizeDensity(safeGetStorage(DENSITY_KEY));
-        applyPrefs(theme, density, { persist: false, notify: false });
+
+        // Бесшовная миграция со старого ias_theme на новую схему хранения
+        var needsMigration = (!storedMode && (legacyTheme === 'dark' || legacyTheme === 'light'));
+        applyPrefs(mode, preset, density, { persist: needsMigration, notify: false });
 
         document.addEventListener('click', function (event) {
             var target = event.target;
             if (!target || typeof target.closest !== 'function') {
+                return;
+            }
+            var modeBtn = target.closest('[data-ias-set-mode]');
+            if (modeBtn) {
+                event.preventDefault();
+                setMode(modeBtn.getAttribute('data-ias-set-mode'));
+                return;
+            }
+            var presetBtn = target.closest('[data-ias-set-preset]');
+            if (presetBtn) {
+                event.preventDefault();
+                setPreset(presetBtn.getAttribute('data-ias-set-preset'));
                 return;
             }
             var themeBtn = target.closest('[data-ias-toggle-theme]');
@@ -498,12 +701,47 @@
             }
         });
 
+        // Отслеживание системной темы при mode === 'system'
+        try {
+            if (window.matchMedia) {
+                mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+                var onSystemChange = function () {
+                    if (getMode() === 'system') {
+                        applyPrefs('system', getPreset(), getDensity(), { persist: true, notify: true, changed: 'theme' });
+                    }
+                };
+                if (typeof mediaQuery.addEventListener === 'function') {
+                    mediaQuery.addEventListener('change', onSystemChange);
+                } else if (typeof mediaQuery.addListener === 'function') {
+                    mediaQuery.addListener(onSystemChange);
+                }
+            }
+        } catch (e) {
+            // ignore
+        }
+
         window.addEventListener('storage', function (event) {
-            if (event.key === THEME_KEY || event.key === DENSITY_KEY) {
+            if (
+                event.key === THEME_MODE_KEY ||
+                event.key === THEME_PRESET_KEY ||
+                event.key === THEME_KEY ||
+                event.key === DENSITY_KEY
+            ) {
+                var changed = 'all';
+                if (event.key === DENSITY_KEY) {
+                    changed = 'density';
+                } else if (event.key === THEME_PRESET_KEY) {
+                    changed = 'preset';
+                } else if (event.key === THEME_MODE_KEY) {
+                    changed = 'mode';
+                } else if (event.key === THEME_KEY) {
+                    changed = 'theme';
+                }
                 applyPrefs(
-                    normalizeTheme(safeGetStorage(THEME_KEY)),
+                    readStoredMode(),
+                    readStoredPreset(),
                     normalizeDensity(safeGetStorage(DENSITY_KEY)),
-                    { persist: false, notify: true, changed: event.key === THEME_KEY ? 'theme' : 'density' }
+                    { persist: false, notify: true, changed: changed }
                 );
             }
         });

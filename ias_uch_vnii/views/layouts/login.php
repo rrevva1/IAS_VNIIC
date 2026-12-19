@@ -18,88 +18,6 @@ $this->registerLinkTag([
 ]);
 $this->registerCssFile('@web/css/common/tokens.css', ['depends' => [LoginAsset::class]]);
 $this->registerCssFile('@web/css/common/theme-corporate.css', ['depends' => [LoginAsset::class]]);
-
-$this->registerCss(<<<'CSS'
-[data-theme="dark"] body.login-layout {
-    background: radial-gradient(circle at top left, #162235 0%, #0b0f17 60%, #070b12 100%);
-    color: var(--text-primary);
-}
-[data-theme="dark"] .login-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-default);
-    box-shadow: var(--shadow-lg);
-}
-[data-theme="dark"] .login-card__brand {
-    background: var(--bg-subtle);
-    border-bottom-color: var(--border-default);
-}
-[data-theme="dark"] .login-card__app-name,
-[data-theme="dark"] .login-card__heading {
-    color: var(--text-primary);
-}
-[data-theme="dark"] .login-card__subtitle,
-[data-theme="dark"] .login-card__hint {
-    color: var(--text-muted);
-}
-[data-theme="dark"] .login-form .form-label,
-[data-theme="dark"] .login-form .form-check-label {
-    color: var(--text-secondary);
-}
-[data-theme="dark"] .login-form .form-control {
-    background-color: var(--bg-subtle);
-    border-color: var(--border-strong);
-    color: var(--text-primary);
-}
-[data-theme="dark"] .login-form .form-control::placeholder {
-    color: var(--text-muted);
-}
-[data-theme="dark"] .login-form .form-control:focus {
-    background-color: var(--bg-surface);
-    border-color: var(--accent-primary);
-    box-shadow: var(--focus-ring);
-    color: var(--text-primary);
-}
-[data-theme="dark"] .login-form .input-group-text,
-[data-theme="dark"] .login-form .login-password-toggle {
-    background-color: var(--bg-elevated);
-    border-color: var(--border-strong);
-    color: var(--text-secondary);
-}
-[data-theme="dark"] .login-form .login-password-toggle:hover {
-    background-color: var(--bg-subtle);
-    color: var(--text-primary);
-}
-[data-theme="dark"] .login-form .form-check-input {
-    background-color: var(--bg-subtle);
-    border-color: var(--border-strong);
-}
-[data-theme="dark"] .login-form .form-check-input:checked {
-    background-color: var(--accent-primary);
-    border-color: var(--accent-primary);
-}
-[data-theme="dark"] .login-form__submit {
-    background-color: var(--accent-primary);
-    border-color: var(--accent-primary);
-    color: var(--text-on-accent);
-}
-[data-theme="dark"] .login-form__submit:hover {
-    background-color: var(--accent-hover);
-    border-color: var(--accent-hover);
-    color: var(--text-on-accent);
-}
-.login-form .login-password-toggle {
-    border-color: #cbd5e1;
-    background-color: #f8fafc;
-    color: #475569;
-    padding-left: 0.75rem;
-    padding-right: 0.75rem;
-}
-.login-form .login-password-toggle:hover {
-    background-color: #f1f5f9;
-    color: #0f172a;
-}
-CSS
-);
 ?>
 <?php $this->beginPage() ?>
 <!DOCTYPE html>
@@ -110,13 +28,29 @@ CSS
         (function () {
             try {
                 var root = document.documentElement;
-                var theme = window.localStorage ? window.localStorage.getItem('ias_theme') : null;
-                var density = window.localStorage ? window.localStorage.getItem('ias_density') : null;
-                root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+                var ls = window.localStorage;
+                var mode = ls ? ls.getItem('ias_theme_mode') : null;
+                if (mode !== 'dark' && mode !== 'light' && mode !== 'system') {
+                    var legacy = ls ? ls.getItem('ias_theme') : null;
+                    mode = (legacy === 'dark' || legacy === 'light') ? legacy : 'light';
+                }
+                var theme = mode === 'system'
+                    ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
+                    : mode;
+                var preset = ls ? ls.getItem('ias_theme_preset') : null;
+                var validPresets = { antigravity: 1, 'tokyo-night': 1, slate: 1, solarized: 1, emerald: 1, stone: 1 };
+                if (!preset || !validPresets[preset]) {
+                    preset = 'antigravity';
+                }
+                var density = ls ? ls.getItem('ias_density') : null;
+                root.setAttribute('data-theme', theme);
+                root.setAttribute('data-theme-preset', preset);
                 root.setAttribute('data-density', density === 'compact' ? 'compact' : 'comfortable');
             } catch (e) {
-                document.documentElement.setAttribute('data-theme', 'light');
-                document.documentElement.setAttribute('data-density', 'comfortable');
+                var r = document.documentElement;
+                r.setAttribute('data-theme', 'light');
+                r.setAttribute('data-theme-preset', 'antigravity');
+                r.setAttribute('data-density', 'comfortable');
             }
         })();
     </script>

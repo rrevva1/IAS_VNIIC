@@ -4,10 +4,11 @@
 }
 
 .user-profile {
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e4e7ec);
     border-radius: 12px;
     padding: 30px;
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    box-shadow: var(--shadow-md, 0 4px 6px rgba(0, 0, 0, 0.1));
     margin-bottom: 30px;
 }
 
@@ -16,31 +17,31 @@
     align-items: center;
     margin-bottom: 30px;
     padding-bottom: 20px;
-    border-bottom: 2px solid #f8f9fa;
+    border-bottom: 2px solid var(--border-default, #f8f9fa);
 }
 
 .profile-avatar {
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent-primary, #667eea) 0%, var(--accent-hover, #764ba2) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 2rem;
-    color: white;
+    color: var(--text-on-accent, #ffffff);
     margin-right: 20px;
     font-weight: 600;
 }
 
 .profile-info h2 {
     margin: 0 0 5px 0;
-    color: #333;
+    color: var(--text-primary, #333333);
     font-size: var(--ias-font-section-title, 0.875rem);
 }
 
 .profile-info .profile-role {
-    color: #666;
+    color: var(--text-secondary, #666666);
     font-size: var(--ias-font-body, 0.75rem);
     margin: 0;
 }
@@ -53,7 +54,8 @@
 }
 
 .stat-item {
-    background: #f8f9fa;
+    background: var(--bg-subtle, #f8f9fa);
+    border: 1px solid var(--border-default, #e4e7ec);
     padding: 20px;
     border-radius: 8px;
     text-align: center;
@@ -62,12 +64,12 @@
 .stat-value {
     font-size: 2rem;
     font-weight: 700;
-    color: #007bff;
+    color: var(--accent-primary, #007bff);
     margin-bottom: 5px;
 }
 
 .stat-label {
-    color: #666;
+    color: var(--text-secondary, #666666);
     font-size: 0.9rem;
     margin: 0;
 }
@@ -79,7 +81,8 @@
 }
 
 .profile-section {
-    background: #f8f9fa;
+    background: var(--bg-subtle, #f8f9fa);
+    border: 1px solid var(--border-default, #e4e7ec);
     padding: 20px;
     border-radius: 8px;
 }
@@ -87,10 +90,10 @@
 .section-title {
     font-size: var(--ias-font-section-title, 0.875rem);
     font-weight: 600;
-    color: #333;
+    color: var(--text-primary, #333333);
     margin-bottom: 15px;
     padding-bottom: 10px;
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid var(--border-default, #dee2e6);
 }
 
 .profile-field {
@@ -99,17 +102,17 @@
 
 .field-label {
     font-weight: 500;
-    color: #555;
+    color: var(--text-secondary, #555555);
     margin-bottom: 5px;
     display: block;
 }
 
 .field-value {
-    color: #333;
+    color: var(--text-primary, #333333);
     padding: 8px 12px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border-radius: 4px;
-    border: 1px solid #dee2e6;
+    border: 1px solid var(--border-default, #dee2e6);
 }
 
 /* Стили для таблицы пользователей */
@@ -117,30 +120,31 @@
     width: 100%;
     border-collapse: collapse;
     margin-top: 20px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border-radius: 8px;
     overflow: hidden;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    box-shadow: var(--shadow-sm, 0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
 .users-table th,
 .users-table td {
     padding: 15px;
     text-align: left;
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid var(--border-default, #dee2e6);
+    color: var(--text-primary, #101828);
 }
 
 .users-table th {
-    background: #f8f9fa;
+    background: var(--bg-subtle, #f8f9fa);
     font-weight: 600;
-    color: #495057;
+    color: var(--text-secondary, #495057);
     font-size: 0.9rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .users-table tr:hover {
-    background: #f8f9fa;
+    background: var(--accent-soft, #f8f9fa);
 }
 
 .users-table tr:last-child td {
@@ -151,22 +155,22 @@
     width: 40px;
     height: 40px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    background: linear-gradient(135deg, var(--accent-primary, #667eea) 0%, var(--accent-hover, #764ba2) 100%);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: white;
+    color: var(--text-on-accent, #ffffff);
     font-weight: 600;
     font-size: 0.9rem;
 }
 
 .user-name {
     font-weight: 500;
-    color: #333;
+    color: var(--text-primary, #333333);
 }
 
 .user-email {
-    color: #666;
+    color: var(--text-secondary, #666666);
     font-size: 0.9rem;
 }
 
@@ -178,18 +182,21 @@
 }
 
 .user-role.admin {
-    background: #dc3545;
-    color: white;
+    background: var(--status-danger-bg, #fef3f2);
+    color: var(--status-danger-fg, #b42318);
+    border: 1px solid var(--status-danger-border, #fecdca);
 }
 
 .user-role.user {
-    background: #28a745;
-    color: white;
+    background: var(--status-ok-bg, #ecfdf3);
+    color: var(--status-ok-fg, #027a48);
+    border: 1px solid var(--status-ok-border, #a6f4c5);
 }
 
 .user-role.moderator {
-    background: #ffc107;
-    color: #212529;
+    background: var(--status-warn-bg, #fffaeb);
+    color: var(--status-warn-fg, #b54708);
+    border: 1px solid var(--status-warn-border, #fedf89);
 }
 
 .user-status {
@@ -200,18 +207,18 @@
 }
 
 .user-status.active {
-    background: #d4edda;
-    color: #155724;
+    background: var(--status-ok-bg, #d4edda);
+    color: var(--status-ok-fg, #155724);
 }
 
 .user-status.inactive {
-    background: #f8d7da;
-    color: #721c24;
+    background: var(--status-danger-bg, #f8d7da);
+    color: var(--status-danger-fg, #721c24);
 }
 
 .user-status.pending {
-    background: #fff3cd;
-    color: #856404;
+    background: var(--status-warn-bg, #fff3cd);
+    color: var(--status-warn-fg, #856404);
 }
 
 /* Стили для действий */
@@ -222,7 +229,7 @@
 
 .action-btn {
     padding: 6px 10px;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 4px;
     font-size: 0.8rem;
     cursor: pointer;
@@ -234,53 +241,58 @@
 }
 
 .action-btn.view {
-    background: #17a2b8;
-    color: white;
+    background: var(--status-info-bg, #eff6ff);
+    color: var(--status-info-fg, #1d4ed8);
+    border-color: var(--status-info-border, #bfdbfe);
 }
 
 .action-btn.view:hover {
-    background: #138496;
+    background: var(--accent-soft, #dbeafe);
 }
 
 .action-btn.edit {
-    background: #007bff;
-    color: white;
+    background: var(--accent-primary, #007bff);
+    color: var(--text-on-accent, #ffffff);
 }
 
 .action-btn.edit:hover {
-    background: #0056b3;
+    background: var(--accent-hover, #0056b3);
 }
 
 .action-btn.delete {
-    background: #dc3545;
-    color: white;
+    background: var(--status-danger-bg, #fef3f2);
+    color: var(--status-danger-fg, #b42318);
+    border-color: var(--status-danger-border, #fecdca);
 }
 
 .action-btn.delete:hover {
-    background: #c82333;
+    filter: brightness(0.95);
 }
 
 .action-btn.activate {
-    background: #28a745;
-    color: white;
+    background: var(--status-ok-bg, #ecfdf3);
+    color: var(--status-ok-fg, #027a48);
+    border-color: var(--status-ok-border, #a6f4c5);
 }
 
 .action-btn.activate:hover {
-    background: #218838;
+    filter: brightness(0.95);
 }
 
 .action-btn.deactivate {
-    background: #6c757d;
-    color: white;
+    background: var(--status-neutral-bg, #f2f4f7);
+    color: var(--status-neutral-fg, #344054);
+    border-color: var(--status-neutral-border, #d0d5dd);
 }
 
 .action-btn.deactivate:hover {
-    background: #5a6268;
+    background: var(--bg-subtle, #e4e7ec);
 }
 
 /* Стили для фильтров пользователей */
 .users-filters {
-    background: #f8f9fa;
+    background: var(--bg-subtle, #f8f9fa);
+    border: 1px solid var(--border-default, #e4e7ec);
     padding: 20px;
     border-radius: 8px;
     margin-bottom: 20px;
@@ -303,22 +315,24 @@
     font-size: 0.9rem;
     font-weight: 500;
     margin-bottom: 5px;
-    color: #495057;
+    color: var(--text-secondary, #495057);
 }
 
 .filter-item input,
 .filter-item select {
     padding: 8px 12px;
-    border: 1px solid #ced4da;
+    border: 1px solid var(--border-strong, #ced4da);
     border-radius: 4px;
     font-size: 0.9rem;
+    background: var(--bg-input, var(--bg-surface, #ffffff));
+    color: var(--text-primary, #101828);
 }
 
 .filter-item input:focus,
 .filter-item select:focus {
     outline: none;
-    border-color: #007bff;
-    box-shadow: 0 0 0 2px rgba(0,123,255,0.25);
+    border-color: var(--accent-primary, #007bff);
+    box-shadow: var(--focus-ring, 0 0 0 2px rgba(0, 123, 255, 0.25));
 }
 
 /* Устаревшие модалки (не Bootstrap 5) — только для старых страниц users/index_ajax */
@@ -330,7 +344,7 @@
     top: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0,0,0,0.5);
+    background: var(--backdrop-bg, rgba(0, 0, 0, 0.5));
     backdrop-filter: blur(2px);
 }
 
@@ -341,14 +355,16 @@
 }
 
 .users-index .modal-content {
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary, #101828);
+    border: 1px solid var(--border-default, #e4e7ec);
     border-radius: 12px;
     padding: 30px;
     max-width: 500px;
     width: 90%;
     max-height: 90vh;
     overflow-y: auto;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, 0.3));
 }
 
 .users-index .modal-header {
@@ -357,13 +373,13 @@
     align-items: center;
     margin-bottom: 20px;
     padding-bottom: 15px;
-    border-bottom: 1px solid #dee2e6;
+    border-bottom: 1px solid var(--border-default, #dee2e6);
 }
 
 .users-index .modal-title {
     font-size: 1.3rem;
     font-weight: 600;
-    color: #333;
+    color: var(--text-primary, #333333);
     margin: 0;
 }
 
@@ -371,7 +387,7 @@
     background: none;
     border: none;
     font-size: 1.5rem;
-    color: #666;
+    color: var(--text-muted, #666666);
     cursor: pointer;
     padding: 0;
     width: 30px;
@@ -384,8 +400,8 @@
 }
 
 .users-index .modal-close:hover {
-    background: #f8f9fa;
-    color: #333;
+    background: var(--bg-subtle, #f8f9fa);
+    color: var(--text-primary, #333333);
 }
 
 /* Адаптивность */

@@ -3,7 +3,8 @@ main > .container {
 }
 
 .footer {
-    background-color: #f5f5f5;
+    background-color: var(--bg-subtle, #f5f5f5);
+    color: var(--text-secondary, #475569);
     font-size: .9em;
     height: 60px;
 }
@@ -14,7 +15,7 @@ main > .container {
 }
 
 .not-set {
-    color: #c55;
+    color: var(--status-danger-fg, #c55);
     font-style: italic;
 }
 
@@ -31,12 +32,12 @@ a.asc:after, a.desc:after {
 }
 
 a.asc:after {
-    border-bottom: solid 7px #212529;
+    border-bottom: solid 7px var(--text-primary, #212529);
     border-top-width: 0;
 }
 
 a.desc:after {
-    border-top: solid 7px #212529;
+    border-top: solid 7px var(--text-primary, #212529);
     border-bottom-width: 0;
 }
 
@@ -47,13 +48,13 @@ a.desc:after {
 .hint-block {
     display: block;
     margin-top: 5px;
-    color: #999;
+    color: var(--text-muted, #999);
 }
 
 .error-summary {
-    color: #a94442;
-    background: #fdf7f7;
-    border-left: 3px solid #eed3d7;
+    color: var(--status-danger-fg, #a94442);
+    background: var(--status-danger-bg, #fdf7f7);
+    border-left: 3px solid var(--status-danger-border, #eed3d7);
     padding: 10px 20px;
     margin: 0 0 15px 0;
 }

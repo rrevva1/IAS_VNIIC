@@ -2,11 +2,11 @@
  * Раздел «Задачи» — Kanban и модалки; каркас страницы — arm/index.css (.arm-page).
  */
 .work-tasks-page {
-    --wt-accent: var(--arm-accent, #2563eb);
-    --wt-accent-soft: var(--arm-accent-soft, #eff6ff);
-    --wt-border: var(--arm-border, #e2e8f0);
-    --wt-text: var(--arm-text, #334155);
-    --wt-text-muted: var(--arm-text-muted, #64748b);
+    --wt-accent: var(--accent-primary, #2563eb);
+    --wt-accent-soft: var(--accent-soft, #eff6ff);
+    --wt-border: var(--border-default, #e2e8f0);
+    --wt-text: var(--text-primary, #334155);
+    --wt-text-muted: var(--text-muted, #64748b);
     --wt-font-base: var(--arm-font-base, var(--ias-font-body, 0.75rem));
     --wt-font-control: var(--arm-font-control, var(--ias-font-body, 0.75rem));
     --wt-control-height: var(--arm-control-height, 38px);
@@ -109,10 +109,12 @@
    Модальные окна задач (создание и просмотр)
    ============================================ */
 .work-task-modal {
-    border: none;
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 14px;
     overflow: hidden;
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary, #0f172a);
+    box-shadow: var(--shadow-lg, 0 20px 50px rgba(15, 23, 42, 0.16));
 }
 
 .work-task-modal__dialog {
@@ -143,8 +145,8 @@
     align-items: flex-start;
     gap: 0.75rem;
     padding: 1rem 1.25rem;
-    border-bottom: 1px solid #e2e8f0;
-    background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+    border-bottom: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-subtle, #f8fafc);
 }
 
 .work-task-modal__header-text {
@@ -156,25 +158,26 @@
 .work-task-modal .modal-title {
     font-size: var(--ias-font-section-title, 0.875rem);
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     line-height: 1.35;
 }
 
 .work-task-modal .modal-title i {
     margin-right: 0.35rem;
-    color: var(--wt-accent, #2563eb);
+    color: var(--accent-primary, #2563eb);
 }
 
 .work-task-modal__subtitle {
     margin-top: 0.25rem;
     font-size: 0.8125rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     line-height: 1.4;
 }
 
 .work-task-modal__body {
     padding: 1rem 1.25rem 1.25rem;
-    background: #eef2f6;
+    background: var(--bg-canvas, #eef2f6);
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-modal__footer {
@@ -184,8 +187,8 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem 1.25rem;
-    border-top: 1px solid #e2e8f0;
-    background: #fff;
+    border-top: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
 }
 
 .work-task-modal__footer--actions {
@@ -200,7 +203,7 @@
 }
 
 .work-task-modal__loading i {
-    color: var(--wt-accent, #2563eb);
+    color: var(--accent-primary, #2563eb);
 }
 
 .work-task-modal__form {
@@ -214,24 +217,24 @@
    ============================================ */
 .work-task-view-modal {
     border-radius: 16px;
-    box-shadow: 0 28px 64px rgba(15, 23, 42, 0.22);
+    box-shadow: var(--shadow-lg, 0 28px 64px rgba(15, 23, 42, 0.22));
 }
 
 .work-task-view-modal .work-task-modal__header {
     padding: 1rem 1.35rem;
-    background: linear-gradient(135deg, #eef4ff 0%, #f8fbff 100%);
-    border-bottom: 1px solid #dbe6f4;
+    background: var(--bg-subtle, #f8fbff);
+    border-bottom: 1px solid var(--border-default, #dbe6f4);
 }
 
 .work-task-view-modal .work-task-modal__body {
     padding: 1.15rem 1.35rem 1.25rem;
-    background: #f2f5f9;
+    background: var(--bg-canvas, #f2f5f9);
 }
 
 .work-task-view-modal .work-task-modal__footer {
     padding: 0.8rem 1.35rem;
-    border-top: 1px solid #dbe6f4;
-    background: #fff;
+    border-top: 1px solid var(--border-default, #dbe6f4);
+    background: var(--bg-surface, #ffffff);
 }
 
 .work-task-view-modal .work-task-view__layout {
@@ -243,10 +246,10 @@
 .work-task-view-modal .work-task-view__main,
 .work-task-view-modal .work-task-view__aside-card,
 .work-task-view-modal .work-task-view__comments.work-task-card {
-    background: #fff;
-    border: 1px solid #cfd9e6;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #cfd9e6);
     border-radius: 12px;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.06));
 }
 
 .work-task-view-modal .work-task-view__main {
@@ -261,18 +264,18 @@
 
 .work-task-view-modal .work-task-view__description-text,
 .work-task-view-modal .work-task-view__no-description {
-    border-color: #d6e0ec;
-    background: #f9fbfe;
+    border-color: var(--border-default, #d6e0ec);
+    background: var(--bg-subtle, #f9fbfe);
 }
 
 .work-task-view-modal .work-task-view__attachments {
     margin-top: 1.1rem;
     padding-top: 0.85rem;
-    border-top: 1px solid #e5ecf4;
+    border-top: 1px solid var(--border-default, #e5ecf4);
 }
 
 .work-task-view-modal .work-task-view__attachment-link {
-    color: #1d4ed8;
+    color: var(--accent-primary, #1d4ed8);
     font-weight: 500;
 }
 
@@ -301,7 +304,7 @@
 .work-task-view-modal .work-task-view__assign {
     margin-top: 1rem;
     padding-top: 1rem;
-    border-top-color: #dbe6f4;
+    border-top-color: var(--border-default, #dbe6f4);
 }
 
 .work-task-view-modal .work-task-view__comments.work-task-card {
@@ -313,61 +316,62 @@
 
 .work-task-view-modal .work-task-view__comments.work-task-card .work-task-view__comments-head {
     padding: 0.8rem 1rem;
-    border-bottom: 1px solid #dbe6f4;
-    background: linear-gradient(180deg, #f8fbff 0%, #f3f7fc 100%);
+    border-bottom: 1px solid var(--border-default, #dbe6f4);
+    background: var(--bg-subtle, #f3f7fc);
 }
 
 .work-task-view-modal .work-task-comment-list {
-    border-color: #dbe6f4;
-    background: #f8fbff;
+    border-color: var(--border-default, #dbe6f4);
+    background: var(--bg-subtle, #f8fbff);
 }
 
 .work-task-view-modal .work-task-comment {
-    border-color: #d0dceb;
+    border-color: var(--border-default, #d0dceb);
     border-radius: 10px;
 }
 
 .work-task-view-modal .work-task-view__comment-input {
     min-height: 5.25rem;
-    border-color: #cfd9e6;
-    background: #fbfdff;
+    border-color: var(--border-strong, #cfd9e6);
+    background: var(--bg-input, #fbfdff);
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-view-modal .work-task-view__comment-input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-    background: #fff;
+    border-color: var(--accent-primary, #2563eb);
+    box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.14));
+    background: var(--bg-input, #ffffff);
 }
 
 .work-task-view-modal .work-task-view__history {
     margin-top: 1rem;
     padding-top: 0.65rem;
-    border-top-color: #dbe6f4;
+    border-top-color: var(--border-default, #dbe6f4);
 }
 
 .work-task-view-modal .work-task-view__history > summary {
     font-size: 0.8125rem;
-    color: #475569;
+    color: var(--text-secondary, #475569);
 }
 
 /* Комментарии: полностью минималистичный вариант */
 .work-task-view__comments--minimal {
     margin-top: 0.85rem;
-    border: 1px solid #e5eaf1;
+    border: 1px solid var(--border-default, #e5eaf1);
     border-radius: 10px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
 }
 
 .work-task-view__comments--minimal .work-task-view__comments-head {
     padding: 0.65rem 0.9rem;
-    border-bottom: 1px solid #eef2f7;
+    border-bottom: 1px solid var(--border-default, #eef2f7);
     background: transparent;
 }
 
 .work-task-view__comments--minimal .work-task-view__comments-title {
     font-size: var(--ias-font-body, 0.75rem);
     font-weight: 600;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-task-comment-list--minimal {
@@ -386,7 +390,7 @@
     padding: 0.6rem 0;
     margin: 0;
     border: none;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border-default, #f1f5f9);
     border-radius: 0;
     box-shadow: none;
 }
@@ -403,18 +407,18 @@
 .work-task-comment__author--minimal {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-comment__time--minimal {
     font-size: 0.75rem;
-    color: #475467;
+    color: var(--text-muted, #475467);
 }
 
 .work-task-comment__body--minimal {
     font-size: var(--ias-font-body, 0.75rem);
     line-height: 1.45;
-    color: #334155;
+    color: var(--text-secondary, #334155);
 }
 
 .work-task-view__comments-empty--minimal {
@@ -422,21 +426,22 @@
     padding: 0.85rem 0.9rem;
     border: none;
     background: transparent;
-    color: #475467;
+    color: var(--text-muted, #475467);
     font-size: var(--ias-font-body, 0.75rem);
 }
 
 .work-task-view__comment-form--minimal {
     margin-top: 0;
     padding: 0.7rem 0.9rem 0.85rem;
-    border-top: 1px solid #eef2f7;
+    border-top: 1px solid var(--border-default, #eef2f7);
 }
 
 .work-task-view__comment-input--minimal {
     min-height: 3.6rem;
-    border: 1px solid #dbe3ed;
+    border: 1px solid var(--border-strong, #dbe3ed);
     border-radius: 8px;
-    background: #fff;
+    background: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
     padding: 0.55rem 0.7rem;
 }
 
@@ -471,8 +476,8 @@
 }
 
 .work-task-card {
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 10px;
     overflow: hidden;
 }
@@ -484,7 +489,7 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     background: transparent;
     border-bottom: none;
 }
@@ -514,7 +519,7 @@
 .work-task-form-create__hint {
     margin: 0.5rem 0 0;
     font-size: 0.8125rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     line-height: 1.4;
 }
 
@@ -540,12 +545,12 @@
 
 /* Создание задачи: стиль как у «Новой заявки» */
 .work-task-create-modal .work-task-modal__body {
-    background: #f4f6f9;
+    background: var(--bg-canvas, #f4f6f9);
 }
 
 .work-task-create-modal__header {
-    background: #f8fafc;
-    border-bottom-color: #e2e8f0;
+    background: var(--bg-subtle, #f8fafc);
+    border-bottom-color: var(--border-default, #e2e8f0);
 }
 
 .work-task-create-modal .modal-title {
@@ -555,7 +560,7 @@
 
 .work-task-create-modal .work-task-modal__subtitle {
     font-size: 0.85rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-create-modal .work-task-form-create {
@@ -571,7 +576,7 @@
 }
 
 .work-task-create-modal .work-task-create-section {
-    border-color: #e2e8f0;
+    border-color: var(--border-default, #e2e8f0);
     border-radius: 10px;
     box-shadow: none;
 }
@@ -583,7 +588,7 @@
 
 .work-task-create-modal .work-task-card:hover {
     transform: none;
-    border-color: #e2e8f0;
+    border-color: var(--border-default, #e2e8f0);
     box-shadow: none;
 }
 
@@ -600,26 +605,26 @@
     align-items: center;
     gap: 0.45rem;
     margin-bottom: 0.65rem;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     font-weight: 600;
     font-size: var(--ias-font-section-title, 0.875rem);
     line-height: 1.25;
 }
 
 .work-task-create-section__label i {
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
 }
 
 .work-task-create-section__optional {
     margin-left: 0.1rem;
     font-size: 0.8125rem;
     font-weight: 500;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-create-modal .work-task-form-create__field .form-label {
     font-weight: 600;
-    color: #475569;
+    color: var(--text-secondary, #475569);
     font-size: 0.84rem;
     margin-bottom: 0.35rem;
 }
@@ -627,20 +632,21 @@
 .work-task-create-modal .work-task-form-create .form-control,
 .work-task-create-modal .work-task-form-create .form-select {
     border-radius: 8px;
-    border-color: #d5dde8;
+    border-color: var(--border-strong, #d5dde8);
     font-size: var(--ias-font-body, 0.75rem);
     padding: 0.52rem 0.75rem;
-    background: #fff;
+    background: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-create-modal .work-task-form-create .form-control::placeholder {
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-create-modal .work-task-form-create .form-control:focus,
 .work-task-create-modal .work-task-form-create .form-select:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    border-color: var(--accent-primary, #2563eb);
+    box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.14));
 }
 
 .work-task-create-modal .work-task-form-create__textarea {
@@ -659,13 +665,13 @@
     margin: -0.25rem 0 0.75rem;
     padding: 0.65rem 0.85rem;
     border-radius: 10px;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    background: var(--accent-soft, #eff6ff);
+    border: 1px solid var(--accent-border, #bfdbfe);
     font-size: var(--ias-font-body, 0.75rem);
 }
 
 .work-task-request-contact__label {
-    color: #334155;
+    color: var(--text-secondary, #334155);
     font-weight: 600;
 }
 
@@ -709,8 +715,8 @@
     gap: 0.5rem;
     margin-bottom: 0.75rem;
     padding: 0.5rem 0.75rem;
-    background: var(--wt-accent-soft);
-    border: 1px solid #bfdbfe;
+    background: var(--accent-soft, #eff6ff);
+    border: 1px solid var(--accent-border, #bfdbfe);
     border-radius: 8px;
     font-size: var(--wt-font-base);
 }
@@ -723,9 +729,9 @@
 .work-tasks-active-filters__chip {
     padding: 0.15rem 0.55rem;
     border-radius: 999px;
-    background: #fff;
-    border: 1px solid #93c5fd;
-    color: #1d4ed8;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--accent-border, #93c5fd);
+    color: var(--accent-primary, #1d4ed8);
     font-weight: 500;
 }
 
@@ -768,20 +774,20 @@
     flex-direction: column;
     gap: 0.45rem;
     padding: 0.62rem 0.68rem;
-    border: 1px solid #bfcddd;
+    border: 1px solid var(--border-default, #bfcddd);
     border-radius: 8px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     text-decoration: none;
-    color: inherit;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    color: var(--text-primary, inherit);
+    box-shadow: var(--shadow-sm, 0 2px 6px rgba(15, 23, 42, 0.08));
     transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 
 .work-task-card:hover {
-    border-color: #93a8bf;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    border-color: var(--border-strong, #93a8bf);
+    box-shadow: var(--shadow-md, 0 4px 12px rgba(15, 23, 42, 0.12));
     transform: translateY(-1px);
-    color: inherit;
+    color: var(--text-primary, inherit);
 }
 
 .work-task-card__top {
@@ -813,7 +819,7 @@
     font-size: 0.84rem;
     font-weight: 600;
     line-height: 1.3;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     text-decoration: none;
     word-break: break-word;
 }
@@ -823,18 +829,18 @@
 }
 
 .work-task-card__id {
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     font-weight: 600;
 }
 
 .work-task-card__sep {
     margin: 0 0.2rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     font-weight: 400;
 }
 
 .work-task-card__name {
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-card__time-slot {
@@ -853,8 +859,8 @@
     gap: 0.25rem;
     font-size: 0.64rem;
     font-weight: 600;
-    color: #475569;
-    background: #f1f5f9;
+    color: var(--text-secondary, #475569);
+    background: var(--bg-subtle, #f1f5f9);
     border-radius: 999px;
     padding: 0.1rem 0.4rem;
     white-space: nowrap;
@@ -865,7 +871,7 @@
 
 .work-task-card__time-in-status i {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-card__people {
@@ -887,22 +893,22 @@
     gap: 0.4rem;
     padding: 0.45rem 0.55rem;
     border-radius: 8px;
-    border: 1px solid #d4dbe6;
+    border: 1px solid var(--border-default, #d4dbe6);
 }
 
 .work-task-card__person--author {
-    background: #f5f7fa;
-    border-color: #d4dbe6;
+    background: var(--bg-subtle, #f5f7fa);
+    border-color: var(--border-default, #d4dbe6);
 }
 
 .work-task-card__person--executor {
-    background: #f5f7fa;
-    border-color: #d4dbe6;
+    background: var(--bg-subtle, #f5f7fa);
+    border-color: var(--border-default, #d4dbe6);
 }
 
 .work-task-card__person--executor.work-task-card__person--empty {
-    background: #fdf7f2;
-    border-color: #e7d9cc;
+    background: var(--status-warn-bg, #fdf7f2);
+    border-color: var(--status-warn-border, #e7d9cc);
 }
 
 .work-task-card__person-body {
@@ -917,14 +923,14 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    color: #4b5563;
+    color: var(--text-muted, #4b5563);
     line-height: 1.2;
 }
 
 .work-task-card__person-name {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #111827;
+    color: var(--text-primary, #111827);
     line-height: 1.25;
     word-break: break-word;
     display: -webkit-box;
@@ -935,7 +941,7 @@
 
 .work-task-card__person-missing {
     font-weight: 600;
-    color: #92400e;
+    color: var(--status-warn-fg, #92400e);
 }
 
 .work-task-card__request {
@@ -948,22 +954,22 @@
     color: var(--wt-text-muted);
     margin-top: 0.1rem;
     padding-top: 0.32rem;
-    border-top: 1px dashed #e2e8f0;
+    border-top: 1px dashed var(--border-default, #e2e8f0);
 }
 
 .work-task-card__desc-wrap {
     flex: 0 0 auto;
     min-height: 0;
     padding: 0.4rem 0.48rem;
-    background: #f8fafc;
-    border: 1px solid #dbe3ed;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-default, #dbe3ed);
     border-radius: 6px;
 }
 
 .work-task-card__desc {
     font-size: 0.79rem;
     line-height: 1.35;
-    color: #1f2937;
+    color: var(--text-secondary, #1f2937);
     margin: 0;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -985,12 +991,12 @@
     white-space: nowrap;
 }
 
-.work-task-status--queue { background: #f1f5f9; color: #475569; }
-.work-task-status--assigned { background: #dbeafe; color: #1d4ed8; }
-.work-task-status--in_progress { background: #fef3c7; color: #b45309; }
-.work-task-status--pending_review { background: #dcfce7; color: #15803d; }
-.work-task-status--done { background: #bbf7d0; color: #166534; }
-.work-task-status--cancelled { background: #fee2e2; color: #b91c1c; }
+.work-task-status--queue { background: var(--status-neutral-bg, #f1f5f9); color: var(--status-neutral-fg, #475569); }
+.work-task-status--assigned { background: var(--status-info-bg, #dbeafe); color: var(--status-info-fg, #1d4ed8); }
+.work-task-status--in_progress { background: var(--status-warn-bg, #fef3c7); color: var(--status-warn-fg, #b45309); }
+.work-task-status--pending_review { background: var(--status-ok-bg, #dcfce7); color: var(--status-ok-fg, #15803d); }
+.work-task-status--done { background: var(--status-ok-bg, #bbf7d0); color: var(--status-ok-fg, #166534); }
+.work-task-status--cancelled { background: var(--status-danger-bg, #fee2e2); color: var(--status-danger-fg, #b91c1c); }
 
 /* Таймлайн */
 .work-timeline {
@@ -1017,7 +1023,7 @@
     left: calc(50% + 0.65rem);
     right: calc(-50% + 0.65rem);
     height: 2px;
-    background: #edf2f7;
+    background: var(--border-default, #edf2f7);
     z-index: 0;
 }
 
@@ -1025,63 +1031,63 @@
     width: 1.25rem;
     height: 1.25rem;
     border-radius: 50%;
-    border: 2px solid #dde5ef;
-    background: #fff;
+    border: 2px solid var(--border-strong, #dde5ef);
+    background: var(--bg-surface, #ffffff);
     margin: 0 auto 0.4rem;
     position: relative;
     z-index: 1;
 }
 
 .work-timeline__step.is-done .work-timeline__dot {
-    border-color: #22c55e;
-    background: #22c55e;
+    border-color: var(--chart-bar-success, #22c55e);
+    background: var(--chart-bar-success, #22c55e);
 }
 
 .work-timeline__step.is-current .work-timeline__dot {
-    border-color: #2563eb;
-    background: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+    border-color: var(--accent-primary, #2563eb);
+    background: var(--accent-primary, #2563eb);
+    box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.2));
 }
 
 .work-timeline__step.is-done:not(:last-child)::after {
-    background: #86efac;
+    background: var(--status-ok-border, #86efac);
 }
 
 .work-timeline__label {
     font-size: 0.72rem;
     line-height: 1.2;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     display: block;
 }
 
 .work-timeline__step.is-current .work-timeline__label {
-    color: #1e293b;
+    color: var(--text-primary, #1e293b);
     font-weight: 600;
 }
 
 /* Цветовые акценты этапов таймлайна (модалка) */
-.work-timeline__step--queue.is-current .work-timeline__dot { border-color: #64748b; background: #64748b; box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.25); }
-.work-timeline__step--assigned.is-current .work-timeline__dot { border-color: #2563eb; background: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25); }
-.work-timeline__step--in_progress.is-current .work-timeline__dot { border-color: #d97706; background: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25); }
-.work-timeline__step--pending_review.is-current .work-timeline__dot { border-color: #16a34a; background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25); }
-.work-timeline__step--done.is-current .work-timeline__dot { border-color: #15803d; background: #15803d; box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.25); }
+.work-timeline__step--queue.is-current .work-timeline__dot { border-color: var(--status-neutral-fg, #64748b); background: var(--status-neutral-fg, #64748b); box-shadow: 0 0 0 3px var(--status-neutral-bg, rgba(100, 116, 139, 0.25)); }
+.work-timeline__step--assigned.is-current .work-timeline__dot { border-color: var(--accent-primary, #2563eb); background: var(--accent-primary, #2563eb); box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.25)); }
+.work-timeline__step--in_progress.is-current .work-timeline__dot { border-color: var(--status-warn-fg, #d97706); background: var(--status-warn-fg, #d97706); box-shadow: 0 0 0 3px var(--status-warn-bg, rgba(217, 119, 6, 0.25)); }
+.work-timeline__step--pending_review.is-current .work-timeline__dot { border-color: var(--status-ok-fg, #16a34a); background: var(--status-ok-fg, #16a34a); box-shadow: 0 0 0 3px var(--status-ok-bg, rgba(22, 163, 74, 0.25)); }
+.work-timeline__step--done.is-current .work-timeline__dot { border-color: var(--chart-bar-success, #15803d); background: var(--chart-bar-success, #15803d); box-shadow: 0 0 0 3px var(--status-ok-bg, rgba(21, 128, 61, 0.25)); }
 
-.work-timeline__step--queue.is-done .work-timeline__dot { border-color: #94a3b8; background: #94a3b8; }
-.work-timeline__step--assigned.is-done .work-timeline__dot { border-color: #3b82f6; background: #3b82f6; }
-.work-timeline__step--in_progress.is-done .work-timeline__dot { border-color: #f59e0b; background: #f59e0b; }
-.work-timeline__step--pending_review.is-done .work-timeline__dot { border-color: #22c55e; background: #22c55e; }
-.work-timeline__step--done.is-done .work-timeline__dot { border-color: #16a34a; background: #16a34a; }
+.work-timeline__step--queue.is-done .work-timeline__dot { border-color: var(--text-muted, #94a3b8); background: var(--text-muted, #94a3b8); }
+.work-timeline__step--assigned.is-done .work-timeline__dot { border-color: var(--chart-bar-primary, #3b82f6); background: var(--chart-bar-primary, #3b82f6); }
+.work-timeline__step--in_progress.is-done .work-timeline__dot { border-color: var(--chart-bar-warn, #f59e0b); background: var(--chart-bar-warn, #f59e0b); }
+.work-timeline__step--pending_review.is-done .work-timeline__dot { border-color: var(--chart-bar-success, #22c55e); background: var(--chart-bar-success, #22c55e); }
+.work-timeline__step--done.is-done .work-timeline__dot { border-color: var(--chart-bar-success, #16a34a); background: var(--chart-bar-success, #16a34a); }
 
-.work-timeline__step--queue.is-done:not(:last-child)::after { background: #d9e1ea; }
-.work-timeline__step--assigned.is-done:not(:last-child)::after { background: #bfdbfe; }
-.work-timeline__step--in_progress.is-done:not(:last-child)::after { background: #fde68a; }
-.work-timeline__step--pending_review.is-done:not(:last-child)::after { background: #bbf7d0; }
+.work-timeline__step--queue.is-done:not(:last-child)::after { background: var(--border-strong, #d9e1ea); }
+.work-timeline__step--assigned.is-done:not(:last-child)::after { background: var(--status-info-border, #bfdbfe); }
+.work-timeline__step--in_progress.is-done:not(:last-child)::after { background: var(--status-warn-border, #fde68a); }
+.work-timeline__step--pending_review.is-done:not(:last-child)::after { background: var(--status-ok-border, #bbf7d0); }
 
-.work-timeline__step--queue.is-current .work-timeline__label { color: #475569; }
-.work-timeline__step--assigned.is-current .work-timeline__label { color: #1d4ed8; }
-.work-timeline__step--in_progress.is-current .work-timeline__label { color: #b45309; }
-.work-timeline__step--pending_review.is-current .work-timeline__label { color: #15803d; }
-.work-timeline__step--done.is-current .work-timeline__label { color: #166534; }
+.work-timeline__step--queue.is-current .work-timeline__label { color: var(--status-neutral-fg, #475569); }
+.work-timeline__step--assigned.is-current .work-timeline__label { color: var(--status-info-fg, #1d4ed8); }
+.work-timeline__step--in_progress.is-current .work-timeline__label { color: var(--status-warn-fg, #b45309); }
+.work-timeline__step--pending_review.is-current .work-timeline__label { color: var(--status-ok-fg, #15803d); }
+.work-timeline__step--done.is-current .work-timeline__label { color: var(--status-ok-fg, #166534); }
 
 .work-tasks-actions {
     display: flex;
@@ -1094,7 +1100,7 @@
     border: 1px solid var(--wt-border);
     border-radius: 10px;
     padding: 0.85rem 1rem;
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     margin-bottom: 1rem;
     font-size: var(--wt-font-base);
 }
@@ -1105,7 +1111,7 @@
 
 .work-tasks-history li {
     margin-bottom: 0.35rem;
-    color: #475569;
+    color: var(--text-secondary, #475569);
 }
 
 /* Kanban-доска */
@@ -1125,34 +1131,35 @@
 .work-kanban__column {
     flex: 0 0 clamp(240px, 28vw, 300px);
     min-width: clamp(220px, 75vw, 300px);
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     border-radius: 10px;
-    border: 1px solid #cfd8e3;
+    border: 1px solid var(--border-default, #cfd8e3);
     display: flex;
     flex-direction: column;
     min-height: 0;
     max-height: min(calc(100vh - 220px), 720px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
     transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
     scroll-snap-align: start;
 }
 
-.work-kanban__column--queue { border-top: 3px solid #94a3b8; }
-.work-kanban__column--assigned { border-top: 3px solid #60a5fa; }
-.work-kanban__column--in_progress { border-top: 3px solid #fbbf24; }
-.work-kanban__column--pending_review { border-top: 3px solid #4ade80; }
-.work-kanban__column--done { border-top: 3px solid #22c55e; }
+.work-kanban__column--queue { border-top: 3px solid var(--border-strong, #94a3b8); }
+.work-kanban__column--assigned { border-top: 3px solid var(--chart-bar-primary, #60a5fa); }
+.work-kanban__column--in_progress { border-top: 3px solid var(--chart-bar-warn, #fbbf24); }
+.work-kanban__column--pending_review { border-top: 3px solid var(--chart-bar-success, #4ade80); }
+.work-kanban__column--done { border-top: 3px solid var(--chart-bar-success, #22c55e); }
 
-.work-kanban__column--queue .work-kanban__cards { background: #f8fafc; }
-.work-kanban__column--assigned .work-kanban__cards { background: #f5f9ff; }
-.work-kanban__column--in_progress .work-kanban__cards { background: #fffdf5; }
-.work-kanban__column--pending_review .work-kanban__cards { background: #f3fcf5; }
-.work-kanban__column--done .work-kanban__cards { background: #f2fbf4; }
-.work-kanban__column--cancelled .work-kanban__cards { background: #fef7f7; }
+.work-kanban__column--queue .work-kanban__cards,
+.work-kanban__column--assigned .work-kanban__cards,
+.work-kanban__column--in_progress .work-kanban__cards,
+.work-kanban__column--pending_review .work-kanban__cards,
+.work-kanban__column--done .work-kanban__cards,
+.work-kanban__column--cancelled .work-kanban__cards {
+    background: var(--bg-subtle, #f8fafc);
+}
 
 .work-kanban__column.is-drop-target {
-    border-color: #3b82f6;
-    background: #eff6ff;
+    border-color: var(--accent-primary, #3b82f6);
+    background: var(--accent-soft, #eff6ff);
 }
 
 .work-kanban__column.is-drop-disabled {
@@ -1160,8 +1167,8 @@
 }
 
 .work-kanban__column.is-drag-over {
-    border-color: #2563eb;
-    box-shadow: inset 0 0 0 2px #2563eb;
+    border-color: var(--accent-primary, #2563eb);
+    box-shadow: inset 0 0 0 2px var(--accent-primary, #2563eb);
 }
 
 .work-kanban__column.is-drop-flash {
@@ -1170,12 +1177,13 @@
 
 @keyframes work-kanban-flash {
     0%, 100% { box-shadow: none; }
-    30% { box-shadow: 0 0 0 3px #22c55e; }
+    30% { box-shadow: 0 0 0 3px var(--chart-bar-success, #22c55e); }
 }
 
 .work-kanban__column--cancelled {
-    background: #fef2f2;
-    border-color: #fecaca;
+    background: var(--bg-subtle, #fef2f2);
+    border-color: var(--status-danger-border, #fecaca);
+    border-top: 3px solid var(--chart-bar-danger, #ef4444);
 }
 
 .work-kanban__column-header {
@@ -1183,32 +1191,33 @@
     align-items: center;
     justify-content: space-between;
     padding: 0.65rem 0.75rem;
-    border-bottom: 1px solid #e2e8f0;
-    background: rgba(255, 255, 255, 0.7);
+    border-bottom: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-elevated, #f3f6fa);
     border-radius: 10px 10px 0 0;
     position: sticky;
     top: 0;
     z-index: 1;
 }
 
-.work-kanban__column--queue .work-kanban__column-header { background: #f3f6fa; }
-.work-kanban__column--assigned .work-kanban__column-header { background: #eaf3ff; }
-.work-kanban__column--in_progress .work-kanban__column-header { background: #fff6dd; }
-.work-kanban__column--pending_review .work-kanban__column-header { background: #e8f8ec; }
-.work-kanban__column--done .work-kanban__column-header { background: #e6f7ea; }
-.work-kanban__column--cancelled .work-kanban__column-header { background: #fdecec; }
+.work-kanban__column--queue .work-kanban__column-header { background: var(--status-neutral-bg, #f3f6fa); }
+.work-kanban__column--assigned .work-kanban__column-header { background: var(--status-info-bg, #eaf3ff); }
+.work-kanban__column--in_progress .work-kanban__column-header { background: var(--status-warn-bg, #fff6dd); }
+.work-kanban__column--pending_review .work-kanban__column-header { background: var(--status-ok-bg, #e8f8ec); }
+.work-kanban__column--done .work-kanban__column-header { background: var(--status-ok-bg, #e6f7ea); }
+.work-kanban__column--cancelled .work-kanban__column-header { background: var(--status-danger-bg, #fdecec); }
 
 .work-kanban__column-title {
     font-size: var(--wt-font-base);
     font-weight: 600;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-kanban__column-count {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #64748b;
-    background: #e2e8f0;
+    color: var(--text-secondary, #64748b);
+    background: var(--bg-surface, #e2e8f0);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 999px;
     padding: 0.1rem 0.45rem;
     min-width: 1.25rem;
@@ -1265,15 +1274,18 @@
     z-index: 1080;
     padding: 0.65rem 1rem;
     border-radius: 8px;
-    background: #1e293b;
-    color: #fff;
+    background: var(--bg-elevated, #1e293b);
+    color: var(--text-primary, #ffffff);
+    border: 1px solid var(--border-strong, #334155);
     font-size: 0.9rem;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--shadow-lg, 0 4px 16px rgba(0, 0, 0, 0.15));
     max-width: 360px;
 }
 
 .work-task-board-toast.is-error {
-    background: #b91c1c;
+    background: var(--status-danger-bg, #b91c1c);
+    color: var(--status-danger-fg, #ffffff);
+    border-color: var(--status-danger-border, #b91c1c);
 }
 
 .work-task-modal .form-text {
@@ -1285,7 +1297,7 @@
     font-weight: 600;
     line-height: 1.3;
     margin: 0;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-view__header-row {
@@ -1309,9 +1321,9 @@
     margin-bottom: 1rem;
     padding: 0.65rem 0.85rem;
     border-radius: 8px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #b91c1c;
+    background: var(--status-danger-bg, #fef2f2);
+    border: 1px solid var(--status-danger-border, #fecaca);
+    color: var(--status-danger-fg, #b91c1c);
     font-size: var(--wt-font-base);
 }
 
@@ -1328,13 +1340,13 @@
 
 .work-task-modal__body .work-task-card,
 .work-task-modal__body .work-task-view__aside-card {
-    border-color: #cbd5e1;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    border-color: var(--border-default, #cbd5e1);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.06));
 }
 
 .work-task-view__aside-card {
-    background: #fff;
-    border: 1px solid #cbd5e1;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #cbd5e1);
     border-radius: 10px;
     padding: 1rem;
 }
@@ -1344,11 +1356,11 @@
     padding: 1rem 1.1rem;
     font-size: 1rem;
     line-height: 1.6;
-    color: #1e293b;
+    color: var(--text-primary, #1e293b);
     white-space: pre-wrap;
     word-break: break-word;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-default, #cbd5e1);
     border-radius: 10px;
     max-height: min(42vh, 22rem);
     overflow-y: auto;
@@ -1359,8 +1371,8 @@
     padding: 1rem 1.1rem;
     font-size: var(--wt-font-base);
     color: var(--wt-text-muted);
-    background: #f8fafc;
-    border: 1px dashed #cbd5e1;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px dashed var(--border-strong, #cbd5e1);
     border-radius: 10px;
 }
 
@@ -1372,7 +1384,7 @@
     margin: 0 0 0.5rem;
     font-size: 0.95rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-task-view__attachments-list {
@@ -1393,7 +1405,7 @@
 }
 
 .work-task-view__attachment-link {
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
     text-decoration: none;
 }
 
@@ -1402,7 +1414,7 @@
 }
 
 .work-task-view__attachment-size {
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     font-size: 0.82rem;
 }
 
@@ -1423,18 +1435,18 @@
 }
 
 .work-task-view__person--author {
-    background: #eff6ff;
-    border-color: #bfdbfe;
+    background: var(--status-info-bg, #eff6ff);
+    border-color: var(--status-info-border, #bfdbfe);
 }
 
 .work-task-view__person--executor {
-    background: #f0fdf4;
-    border-color: #bbf7d0;
+    background: var(--status-ok-bg, #f0fdf4);
+    border-color: var(--status-ok-border, #bbf7d0);
 }
 
 .work-task-view__person--executor.work-task-view__person--empty {
-    background: #fffbeb;
-    border-color: #fde68a;
+    background: var(--status-warn-bg, #fffbeb);
+    border-color: var(--status-warn-border, #fde68a);
 }
 
 .work-task-view__person-badge {
@@ -1449,18 +1461,18 @@
 }
 
 .work-task-view__person--author .work-task-view__person-badge {
-    color: #1d4ed8;
-    background: #dbeafe;
+    color: var(--status-info-fg, #1d4ed8);
+    background: var(--bg-surface, #dbeafe);
 }
 
 .work-task-view__person--executor .work-task-view__person-badge {
-    color: #15803d;
-    background: #dcfce7;
+    color: var(--status-ok-fg, #15803d);
+    background: var(--bg-surface, #dcfce7);
 }
 
 .work-task-view__person--executor.work-task-view__person--empty .work-task-view__person-badge {
-    color: #b45309;
-    background: #fef3c7;
+    color: var(--status-warn-fg, #b45309);
+    background: var(--bg-surface, #fef3c7);
 }
 
 .work-task-view__person-text {
@@ -1475,19 +1487,19 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-view__person-name {
     font-size: var(--wt-font-base);
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     word-break: break-word;
 }
 
 .work-task-view__person-missing {
     font-weight: 500;
-    color: #b45309;
+    color: var(--status-warn-fg, #b45309);
 }
 
 .work-task-view__facts {
@@ -1501,7 +1513,7 @@
 .work-task-view__aside-card .work-task-view__facts {
     margin-top: 0.5rem;
     padding-top: 0.65rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .work-task-view__fact {
@@ -1512,7 +1524,7 @@
 }
 
 .work-task-view__fact:not(:last-child) {
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--border-default, #f1f5f9);
 }
 
 .work-task-view__fact dt {
@@ -1525,7 +1537,7 @@
 .work-task-view__fact dd {
     margin: 0;
     font-size: var(--wt-font-base);
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     word-break: break-word;
 }
 
@@ -1550,14 +1562,14 @@
 .work-task-view__executors-manage {
     margin-top: 0.85rem;
     padding: 0.85rem 0.15rem 0;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .work-task-view__executors-title {
     margin: 0 0 0.5rem;
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-task-view__executors-list {
@@ -1570,8 +1582,8 @@
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.45rem 0.65rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 8px;
 }
 
@@ -1581,7 +1593,7 @@
 
 .work-task-view__executor-name {
     font-size: 0.8125rem;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     min-width: 0;
     word-break: break-word;
 }
@@ -1600,8 +1612,8 @@
 .work-task-view__executors-add {
     margin: 0.5rem 0 0.75rem;
     padding: 0.85rem 0.75rem 0.9rem;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 8px;
 }
 
@@ -1632,8 +1644,8 @@
     margin-top: 1rem;
     padding-top: 0;
     border-top: none;
-    background: #fff;
-    border: 1px solid #e2e8f0;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 10px;
 }
 
@@ -1641,7 +1653,7 @@
     margin: 0;
     padding: 0.75rem 1rem;
     background: transparent;
-    border-bottom: 1px solid #eef2f7;
+    border-bottom: 1px solid var(--border-default, #eef2f7);
 }
 
 .work-task-view__comments.work-task-card .work-task-comment-list,
@@ -1661,7 +1673,7 @@
     margin: 0;
     font-size: 0.9375rem;
     font-weight: 600;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-task-view__comments-count {
@@ -1671,10 +1683,10 @@
     min-width: 1.35rem;
     padding: 0 0.4rem;
     border-radius: 999px;
-    background: #eef2f7;
+    background: var(--bg-subtle, #eef2f7);
     font-size: 0.75rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-secondary, #64748b);
 }
 
 .work-task-view__comments-empty {
@@ -1701,9 +1713,9 @@
 
 .work-task-comment {
     padding: 0.6rem 0;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border: none;
-    border-bottom: 1px solid #eef2f7;
+    border-bottom: 1px solid var(--border-default, #eef2f7);
     border-radius: 0;
     box-shadow: none;
 }
@@ -1723,18 +1735,18 @@
 .work-task-comment__author {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-comment__time {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-comment__body {
     font-size: var(--wt-font-base);
     line-height: 1.5;
-    color: #334155;
+    color: var(--text-secondary, #334155);
     white-space: pre-wrap;
     word-break: break-word;
 }
@@ -1742,7 +1754,7 @@
 .work-task-view__comment-form {
     margin-top: 0.4rem;
     padding-top: 0.6rem;
-    border-top: 1px solid #eef2f7;
+    border-top: 1px solid var(--border-default, #eef2f7);
 }
 
 .work-task-view__comment-input {
@@ -1750,8 +1762,9 @@
     min-height: 4.5rem;
     font-size: var(--wt-font-base);
     line-height: 1.45;
-    border-color: #dbe3ed;
-    background: #fff;
+    border-color: var(--border-strong, #dbe3ed);
+    background: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
 }
 
 .work-task-view__comment-form-actions {
@@ -1763,11 +1776,11 @@
 .work-task-view__history {
     margin-top: 1.25rem;
     padding-top: 0.25rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .work-task-view__history-note {
-    color: #475569;
+    color: var(--text-secondary, #475569);
     font-style: italic;
 }
 
@@ -1775,7 +1788,7 @@
     cursor: pointer;
     font-size: var(--ias-font-body, 0.75rem);
     font-weight: 600;
-    color: #475569;
+    color: var(--text-secondary, #475569);
     list-style: none;
     user-select: none;
 }
@@ -1800,11 +1813,11 @@
     margin-left: 0.25rem;
     padding: 0 0.35rem;
     border-radius: 999px;
-    background: #e2e8f0;
+    background: var(--bg-subtle, #e2e8f0);
     font-size: 0.75rem;
     font-weight: 600;
     text-align: center;
-    color: #475569;
+    color: var(--text-secondary, #475569);
 }
 
 .work-task-view__history-item {
@@ -1813,26 +1826,26 @@
     gap: 0.25rem 0.5rem;
     padding: 0.45rem 0;
     font-size: 0.8125rem;
-    color: #475569;
-    border-bottom: 1px solid #f1f5f9;
+    color: var(--text-secondary, #475569);
+    border-bottom: 1px solid var(--border-default, #f1f5f9);
 }
 
 .work-task-view__history-item time {
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
 .work-task-view__history-event {
     font-weight: 500;
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .work-task-view__history-status {
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
 }
 
 .work-task-view__history-user {
-    color: #64748b;
+    color: var(--text-muted, #64748b);
 }
 
 .work-task-view__history-user::before {
@@ -1864,7 +1877,7 @@
     gap: 0.65rem;
     margin-top: 1.25rem;
     padding-top: 1rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .work-task-view__actions {
@@ -1878,12 +1891,12 @@
     margin-left: auto;
     padding: 0.25rem 0.5rem;
     font-size: var(--ias-font-body, 0.75rem);
-    color: #b91c1c !important;
+    color: var(--status-danger-fg, #b91c1c) !important;
     text-decoration: none;
 }
 
 .work-task-view__delete:hover {
-    color: #991b1b !important;
+    color: var(--status-danger-fg, #991b1b) !important;
     text-decoration: underline;
 }
 
@@ -2015,11 +2028,11 @@
     --wtm-font-sm: 12px;
     --wtm-title: 24px;
     --wtm-line: 1.45;
-    --wtm-text: #1f2937;
-    --wtm-muted: #64748b;
-    --wtm-border: #d6e0eb;
-    --wtm-surface: #ffffff;
-    --wtm-bg: #f3f6fa;
+    --wtm-text: var(--text-primary, #1f2937);
+    --wtm-muted: var(--text-muted, #64748b);
+    --wtm-border: var(--border-default, #d6e0eb);
+    --wtm-surface: var(--bg-surface, #ffffff);
+    --wtm-bg: var(--bg-canvas, #f3f6fa);
 }
 
 .work-task-view-modal .work-task-modal__header {
@@ -2043,7 +2056,7 @@
     font-size: var(--wtm-title);
     line-height: 1.25;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     word-break: break-word;
 }
 
@@ -2079,7 +2092,7 @@
     font-size: var(--wtm-font);
     line-height: 1.5;
     border-color: var(--wtm-border);
-    background: #f8fafd;
+    background: var(--bg-subtle, #f8fafd);
 }
 
 .work-task-view-modal .work-task-view__person-name,
@@ -2127,10 +2140,10 @@
 
 .work-task-view-modal .work-task-view__comments-head {
     padding: 10px 14px;
-    border-bottom: 1px solid #e8eef5;
+    border-bottom: 1px solid var(--border-default, #e8eef5);
     margin-bottom: 0;
     border-radius: 10px 10px 0 0;
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
 }
 
 .work-task-view-modal .work-task-view__comments-title {
@@ -2154,9 +2167,9 @@
 .work-task-view-modal .work-task-comment {
     padding: 10px 12px;
     margin: 0 0 8px;
-    border: 1px solid #e5edf6;
+    border: 1px solid var(--border-default, #e5edf6);
     border-radius: 8px;
-    background: #ffffff;
+    background: var(--bg-surface, #ffffff);
 }
 
 .work-task-view-modal .work-task-comment__body {
@@ -2175,7 +2188,7 @@
 
 .work-task-view-modal .work-task-view__comment-form {
     padding: 10px 14px 12px;
-    border-top: 1px solid #e8eef5;
+    border-top: 1px solid var(--border-default, #e8eef5);
 }
 
 .work-task-view-modal .work-task-view__comment-input {
@@ -2233,9 +2246,9 @@
     flex-direction: column;
     gap: 0.45rem;
     padding: 0.65rem 0.7rem;
-    border-color: #bfcddd;
+    border-color: var(--border-default, #bfcddd);
     border-radius: 10px;
-    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--shadow-sm, 0 2px 6px rgba(15, 23, 42, 0.08));
 }
 
 .work-task-card--kanban .work-task-card__head {
@@ -2262,7 +2275,7 @@
     padding: 0;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
@@ -2274,7 +2287,7 @@
     display: inline;
     font-size: 0.84rem;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text-primary, #1e293b);
     word-break: break-word;
 }
 
@@ -2290,25 +2303,25 @@
     font-size: 0.68rem;
     line-height: 1;
     padding: 0.2rem 0.45rem;
-    color: #475569;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+    color: var(--text-secondary, #475569);
+    background: var(--bg-subtle, #f1f5f9);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 999px;
     white-space: nowrap;
 }
 
 .work-task-card--kanban .work-task-card__desc-wrap {
     padding: 0.45rem 0.55rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 8px;
-    background: #fbfdff;
+    background: var(--bg-subtle, #fbfdff);
 }
 
 .work-task-card--kanban .work-task-card__desc {
     margin: 0;
     font-size: 0.78rem;
     line-height: 1.4;
-    color: #334155;
+    color: var(--text-secondary, #334155);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -2316,7 +2329,7 @@
 }
 
 .work-task-card--kanban .work-task-card__desc--empty {
-    color: #475467;
+    color: var(--text-muted, #475467);
     font-style: italic;
 }
 
@@ -2335,19 +2348,19 @@
     column-gap: 0.45rem;
     margin: 0;
     padding: 0.38rem 0.5rem;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 8px;
     border-left-width: 3px;
 }
 
 .work-task-card--kanban .work-task-card__person--author {
-    background: #f3f7ff;
-    border-left-color: #93c5fd;
+    background: var(--status-info-bg, #f3f7ff);
+    border-left-color: var(--status-info-border, #93c5fd);
 }
 
 .work-task-card--kanban .work-task-card__person--executor {
-    background: #f2fbf6;
-    border-left-color: #86efac;
+    background: var(--status-ok-bg, #f2fbf6);
+    border-left-color: var(--status-ok-border, #86efac);
 }
 
 .work-task-card--kanban .work-task-card__person--executors-multi {
@@ -2381,9 +2394,9 @@
 }
 
 .work-task-card--kanban .work-task-card__person--executor.work-task-card__person--empty {
-    background: #fcf8f2;
-    border-color: #ede2d3;
-    border-left-color: #f2c38b;
+    background: var(--status-warn-bg, #fcf8f2);
+    border-color: var(--status-warn-border, #ede2d3);
+    border-left-color: var(--status-warn-fg, #f2c38b);
 }
 
 .work-task-card--kanban .work-task-card__person-label,
@@ -2397,7 +2410,7 @@
 .work-task-card--kanban .work-task-card__person-label {
     font-size: 0.72rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     text-transform: none;
     letter-spacing: normal;
     white-space: nowrap;
@@ -2406,38 +2419,38 @@
 .work-task-card--kanban .work-task-card__person-name {
     font-size: 0.78rem;
     font-weight: 500;
-    color: #1e293b;
+    color: var(--text-primary, #1e293b);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .work-task-card--kanban .work-task-card__person-missing {
-    color: #b45309;
+    color: var(--status-warn-fg, #b45309);
     font-weight: 600;
 }
 
 .work-task-card--kanban .work-task-card__footer {
     margin: 0;
     padding-top: 0.35rem;
-    border-top: 1px dashed #e8edf4;
+    border-top: 1px dashed var(--border-default, #e8edf4);
 }
 
 .work-task-card--kanban .work-task-card__request-link {
     font-size: 0.74rem;
-    color: #475569;
+    color: var(--text-secondary, #475569);
     text-decoration: none;
 }
 
 .work-task-card--kanban .work-task-card__request-link:hover {
-    color: #1d4ed8;
+    color: var(--accent-primary, #1d4ed8);
     text-decoration: underline;
 }
 
 .work-task-card__status-control {
     margin-top: 0.15rem;
     padding-top: 0.35rem;
-    border-top: 1px solid #e4e7ec;
+    border-top: 1px solid var(--border-default, #e4e7ec);
 }
 
 .work-task-card__status-select {
@@ -2510,10 +2523,10 @@
 
 .work-tasks-closed-item {
     padding: 0.7rem 0.8rem;
-    border: 1px solid #dbe3ee;
+    border: 1px solid var(--border-default, #dbe3ee);
     border-radius: 10px;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    background: var(--bg-surface, #ffffff);
+    box-shadow: var(--shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.04));
 }
 
 .work-tasks-closed-item__head {
@@ -2547,14 +2560,14 @@
 .work-tasks-closed-item__id {
     font-size: 0.82rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
 .work-tasks-closed-item__name {
     font-size: 0.86rem;
     font-weight: 600;
-    color: #1e293b;
+    color: var(--text-primary, #1e293b);
     word-break: break-word;
 }
 
@@ -2575,11 +2588,11 @@
 
 .work-tasks-closed-item__date--main {
     font-weight: 600;
-    color: #334155;
+    color: var(--text-secondary, #334155);
 }
 
 .work-tasks-closed-item__date--muted {
-    color: #475467;
+    color: var(--text-muted, #475467);
 }
 
 .work-tasks-closed-item__meta {
@@ -2588,12 +2601,12 @@
     gap: 0.25rem 0.8rem;
     margin-bottom: 0.35rem;
     font-size: 0.75rem;
-    color: #475569;
+    color: var(--text-secondary, #475569);
 }
 
 .work-tasks-closed-item__request-link {
     font-size: 0.78rem;
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
     text-decoration: none;
 }
 
@@ -2606,9 +2619,9 @@
     padding: 0.35rem 0.45rem;
     font-size: 0.76rem;
     line-height: 1.32;
-    color: #334155;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    color: var(--text-secondary, #334155);
+    background: var(--bg-subtle, #f8fafc);
+    border: 1px solid var(--border-default, #e2e8f0);
     border-radius: 8px;
     white-space: pre-wrap;
     word-break: break-word;
@@ -2617,12 +2630,12 @@
 .work-tasks-closed-item__footer {
     margin-top: 0.15rem;
     padding-top: 0.35rem;
-    border-top: 1px dashed #e8edf4;
+    border-top: 1px dashed var(--border-default, #e8edf4);
 }
 
 .work-tasks-closed-item__open {
     font-size: 0.74rem;
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
     text-decoration: none;
 }
 

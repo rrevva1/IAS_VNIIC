@@ -94,24 +94,77 @@
     }
 
     function buildViewSettingsItems() {
-        var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        var currentTheme = (window.IASPrefs && typeof window.IASPrefs.getResolvedTheme === 'function')
+            ? window.IASPrefs.getResolvedTheme()
+            : (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+        var currentMode = (window.IASPrefs && typeof window.IASPrefs.getMode === 'function')
+            ? window.IASPrefs.getMode()
+            : currentTheme;
+        var currentPreset = (window.IASPrefs && typeof window.IASPrefs.getPreset === 'function')
+            ? window.IASPrefs.getPreset()
+            : (document.documentElement.getAttribute('data-theme-preset') || 'antigravity');
         var isCompact = document.documentElement.getAttribute('data-density') === 'compact';
 
-        return [
+        var presets = (window.IASPrefs && typeof window.IASPrefs.getPresets === 'function')
+            ? window.IASPrefs.getPresets()
+            : [
+                { id: 'antigravity', label: 'Antigravity', lightLabel: 'Antigravity Light', darkLabel: 'Antigravity Dark', keywords: 'antigravity графит default' },
+                { id: 'tokyo-night', label: 'Tokyo Night', lightLabel: 'Tokyo Day', darkLabel: 'Tokyo Night', keywords: 'tokyo night day токио' },
+                { id: 'slate', label: 'Сланцевая', lightLabel: 'Polar Snow', darkLabel: 'Nord Slate', keywords: 'slate nord сланцевая норд' },
+                { id: 'solarized', label: 'Solarized', lightLabel: 'Solarized Paper', darkLabel: 'Solarized Teal', keywords: 'solarized соляризд' },
+                { id: 'emerald', label: 'Изумрудная', lightLabel: 'Soft Sage', darkLabel: 'Pine Graphite', keywords: 'emerald sage изумрудная' },
+                { id: 'stone', label: 'Тёплый графит', lightLabel: 'Warm Stone', darkLabel: 'Matte Charcoal', keywords: 'stone warm charcoal теплый графит' }
+            ];
+
+        var items = [
             {
-                id: 'ias-cmd-toggle-theme',
-                label: isDark ? 'Переключить на светлую тему' : 'Переключить на тёмную тему',
-                subtitle: isDark ? 'Сейчас: Тёмная тема' : 'Сейчас: Светлая тема',
+                id: 'ias-cmd-mode-light',
+                label: 'Режим темы: Светлая',
+                subtitle: 'Светлая версия текущей палитры',
                 group: 'Вид и интерфейс',
-                icon: isDark ? 'fas fa-sun' : 'fas fa-moon',
+                icon: 'fas fa-sun',
                 url: '',
-                shortcut: isDark ? 'Светлая' : 'Тёмная',
+                shortcut: currentMode === 'light' ? 'Активно' : 'Светлая',
                 method: 'get',
                 target: '',
-                keywords: 'тема светлая темная тёмная dark light оформление вид theme',
+                keywords: 'тема режим светлая light оформление вид theme mode',
                 action: function () {
-                    if (window.IASPrefs && typeof window.IASPrefs.toggleTheme === 'function') {
-                        window.IASPrefs.toggleTheme();
+                    if (window.IASPrefs && typeof window.IASPrefs.setMode === 'function') {
+                        window.IASPrefs.setMode('light');
+                    }
+                }
+            },
+            {
+                id: 'ias-cmd-mode-dark',
+                label: 'Режим темы: Тёмная',
+                subtitle: 'Спокойная тёмная версия текущей палитры',
+                group: 'Вид и интерфейс',
+                icon: 'fas fa-moon',
+                url: '',
+                shortcut: currentMode === 'dark' ? 'Активно' : 'Тёмная',
+                method: 'get',
+                target: '',
+                keywords: 'тема режим темная тёмная dark оформление вид theme mode',
+                action: function () {
+                    if (window.IASPrefs && typeof window.IASPrefs.setMode === 'function') {
+                        window.IASPrefs.setMode('dark');
+                    }
+                }
+            },
+            {
+                id: 'ias-cmd-mode-system',
+                label: 'Режим темы: Авто (системная)',
+                subtitle: 'Подстраивается под настройки операционной системы',
+                group: 'Вид и интерфейс',
+                icon: 'fas fa-circle-half-stroke',
+                url: '',
+                shortcut: currentMode === 'system' ? 'Активно' : 'Авто',
+                method: 'get',
+                target: '',
+                keywords: 'тема режим авто системная system auto os оформление theme mode',
+                action: function () {
+                    if (window.IASPrefs && typeof window.IASPrefs.setMode === 'function') {
+                        window.IASPrefs.setMode('system');
                     }
                 }
             },
@@ -133,6 +186,32 @@
                 }
             }
         ];
+
+        for (var i = 0; i < presets.length; i++) {
+            (function (preset) {
+                var isActive = preset.id === currentPreset;
+                var variantLabel = currentTheme === 'dark' ? preset.darkLabel : preset.lightLabel;
+                items.push({
+                    id: 'ias-cmd-preset-' + preset.id,
+                    label: 'Палитра: ' + preset.label,
+                    subtitle: variantLabel + ' (' + preset.lightLabel + ' / ' + preset.darkLabel + ')',
+                    group: 'Палитры оформления',
+                    icon: 'fas fa-palette',
+                    url: '',
+                    shortcut: isActive ? 'Активно' : '',
+                    method: 'get',
+                    target: '',
+                    keywords: 'палитра тема цвет оформление theme preset palette ' + preset.id + ' ' + preset.label + ' ' + (preset.keywords || ''),
+                    action: function () {
+                        if (window.IASPrefs && typeof window.IASPrefs.setPreset === 'function') {
+                            window.IASPrefs.setPreset(preset.id);
+                        }
+                    }
+                });
+            })(presets[i]);
+        }
+
+        return items;
     }
 
     function buildCatalog() {

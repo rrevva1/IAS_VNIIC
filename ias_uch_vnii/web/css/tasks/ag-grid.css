@@ -16,7 +16,7 @@
 /* Основной контейнер страницы пользователей */
 .users-index-ag {
     padding: 20px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border-radius: 8px;
 }
 
@@ -107,7 +107,7 @@
 
 /* Учёт ТС: вертикальные линии между ячейками в теле таблицы (не в шапке) */
 #agGridArmContainer.ag-theme-quartz {
-    --ag-grid-line-color: #cbd5e1;
+    --ag-grid-line-color: var(--border-default, #cbd5e1);
     --ag-row-border-color: var(--ag-grid-line-color);
     --ag-border-color: var(--ag-grid-line-color);
     /* Свои border на .ag-cell; иначе дублируются с темой AG Grid */
@@ -146,9 +146,9 @@
     box-sizing: border-box;
 }
 #agGridUsersContainer .equipment-detail-table-wrap {
-    border: 1px solid #dee2e6;
+    border: 1px solid var(--border-default, #dee2e6);
     border-radius: 6px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
 }
 
 /* Контейнер AG Grid — заявки (tasks) */
@@ -178,7 +178,7 @@
 
 #agGridTasksContainer .text-center i {
     font-size: 48px;
-    color: #667eea;
+    color: var(--accent-primary, #667eea);
 }
 
 #agGridTasksContainer .text-center p {
@@ -202,17 +202,18 @@
 
 /* Переопределение CSS-переменных темы Quartz */
 .ag-theme-quartz {
-    --ag-grid-line-color: #cbd5e1;
+    --ag-grid-line-color: var(--border-default, #cbd5e1);
     --ag-row-border-color: var(--ag-grid-line-color);
     /* Свои border на .ag-cell; иначе дублируются с темой AG Grid */
     --ag-cell-horizontal-border: solid transparent;
-    --ag-border-color: #e9ecef;
-    --ag-header-background-color: #f8f9fa;
-    --ag-header-foreground-color: #495057;
-    --ag-background-color: #ffffff;
+    --ag-border-color: var(--border-default, #e9ecef);
+    --ag-header-background-color: var(--bg-subtle, #f8f9fa);
+    --ag-header-foreground-color: var(--text-primary, #495057);
+    --ag-background-color: var(--bg-surface, #ffffff);
+    --ag-foreground-color: var(--text-primary, #334155);
     --ag-odd-row-background-color: var(--ag-background-color);
-    --ag-row-hover-color: #e3f2fd;
-    --ag-selected-row-background-color: #cce7ff;
+    --ag-row-hover-color: var(--bg-subtle, #e3f2fd);
+    --ag-selected-row-background-color: var(--accent-soft, #cce7ff);
     --ag-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --ag-font-size: 12px;
     --ag-row-height: 55px;
@@ -362,36 +363,36 @@
 
 /* Стили для ссылок в ячейках */
 .ag-theme-quartz .ag-cell a {
-    color: #007bff;
+    color: var(--accent-primary, #007bff);
     text-decoration: none;
 }
 
 .ag-theme-quartz .ag-cell a:hover {
-    color: #0056b3;
+    color: var(--accent-hover, #0056b3);
     text-decoration: underline;
 }
 
-/* Таблица заявок: гиперссылки чёрные */
+/* Таблица заявок: гиперссылки в основном цвете текста */
 #agGridTasksContainer.ag-theme-quartz .ag-cell a,
 #agGridTasksContainer .ag-cell a {
-    color: #000 !important;
+    color: var(--text-primary, #0f172a) !important;
     text-decoration: none;
     font-weight: inherit;
 }
 
 #agGridTasksContainer.ag-theme-quartz .ag-cell a:hover,
 #agGridTasksContainer .ag-cell a:hover {
-    color: #000 !important;
+    color: var(--accent-primary, #2563eb) !important;
     text-decoration: underline;
 }
 
 #agGridTasksContainer .tasks-grid-link {
-    color: #000 !important;
+    color: var(--text-primary, #0f172a) !important;
 }
 
 #agGridTasksContainer .tasks-grid-link:hover,
 #agGridTasksContainer .tasks-grid-link--description:hover {
-    color: #000 !important;
+    color: var(--accent-primary, #2563eb) !important;
 }
 
 .ag-theme-quartz .ag-cell .ag-actions a {
@@ -413,7 +414,9 @@
 
 /* Стили для выпадающих списков в ячейках */
 .ag-theme-quartz .ag-cell select.form-control {
-    border: 1px solid #ced4da;
+    border: 1px solid var(--border-strong, #ced4da);
+    background-color: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
     border-radius: 4px;
     font-size: 13px;
     padding: 4px 8px;
@@ -481,10 +484,10 @@
     box-sizing: border-box !important;
     font-size: var(--ag-font-size, 12px) !important;
     line-height: 1.35 !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid var(--border-strong, #cbd5e1) !important;
     border-radius: 6px !important;
-    background-color: #fff !important;
-    color: #0f172a !important;
+    background-color: var(--bg-input, #ffffff) !important;
+    color: var(--text-primary, #0f172a) !important;
 }
 
 #agGridTasksContainer .tasks-executor-cell .tasks-executor-readonly--single,
@@ -535,9 +538,10 @@
     height: 32px !important;
     min-height: 32px !important;
     margin: 0 !important;
-    border: 1px solid #cbd5e1 !important;
+    border: 1px solid var(--border-strong, #cbd5e1) !important;
     border-radius: 6px !important;
-    background-color: #fff !important;
+    background-color: var(--bg-input, #ffffff) !important;
+    color: var(--text-primary, #0f172a) !important;
     padding: 0 28px 0 10px !important;
     box-sizing: border-box !important;
 }
@@ -557,7 +561,9 @@
     height: 32px;
     display: flex;
     align-items: center;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong, #cbd5e1);
+    background-color: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
     border-radius: 6px;
     box-sizing: border-box;
 }
@@ -585,9 +591,10 @@
 
 /* Стили для панели пагинации */
 .ag-theme-quartz .ag-paging-panel {
-    border-top: 2px solid #e9ecef;
+    border-top: 2px solid var(--border-default, #e9ecef);
     padding: 15px 20px;
-    background: #f8f9fa;
+    background: var(--bg-subtle, #f8f9fa);
+    color: var(--text-secondary, #475569);
 }
 
 /* ============================================
@@ -602,8 +609,8 @@
     flex-wrap: wrap;
     gap: 10px;
     padding: 15px 20px;
-    background: #f8f9fa;
-    border-bottom: 1px solid #dee2e6;
+    background: var(--bg-subtle, #f8f9fa);
+    border-bottom: 1px solid var(--border-default, #dee2e6);
 }
 
 .ag-grid-toolbar .btn-group {
@@ -637,44 +644,42 @@
     text-decoration: none;
     transition: all 0.2s ease;
     font-size: var(--ias-font-body, 12px);
-    color: #495057;
-    border: 1px solid #dee2e6;
-    background: #f8f9fa;
+    color: var(--text-secondary, #495057);
+    border: 1px solid var(--border-default, #dee2e6);
+    background: var(--bg-subtle, #f8f9fa);
 }
 
 .attachment-link-ag:hover {
-    background: #e9ecef;
-    border-color: #adb5bd;
-    color: #212529;
+    background: var(--bg-elevated, #e9ecef);
+    border-color: var(--border-strong, #adb5bd);
+    color: var(--text-primary, #212529);
     text-decoration: none;
     transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    box-shadow: var(--shadow-sm, 0 2px 4px rgba(0, 0, 0, 0.1));
 }
 
 /* Ссылка предпросмотра */
 .attachment-link-ag.preview-link {
-    color: #007bff;
-    border-color: #007bff;
-    background: #e7f3ff;
+    color: var(--status-info-fg, #007bff);
+    border-color: var(--status-info-border, #007bff);
+    background: var(--status-info-bg, #e7f3ff);
 }
 
 .attachment-link-ag.preview-link:hover {
-    background: #cce7ff;
-    border-color: #0056b3;
-    color: #0056b3;
+    background: var(--accent-soft, #cce7ff);
+    border-color: var(--accent-primary, #0056b3);
+    color: var(--accent-hover, #0056b3);
 }
 
 /* Ссылка скачивания */
 .attachment-link-ag.download-link {
-    color: #28a745;
-    border-color: #28a745;
-    background: #e8f5e8;
+    color: var(--status-ok-fg, #28a745);
+    border-color: var(--status-ok-border, #28a745);
+    background: var(--status-ok-bg, #e8f5e8);
 }
 
 .attachment-link-ag.download-link:hover {
-    background: #d4edda;
-    border-color: #1e7e34;
-    color: #1e7e34;
+    filter: brightness(0.95);
 }
 
 /* ============================================
@@ -688,7 +693,7 @@
 
 .modal .text-center i.glyphicon-refresh {
     font-size: 32px;
-    color: #667eea;
+    color: var(--accent-primary, #667eea);
 }
 
 .modal .text-center p {
@@ -702,19 +707,18 @@
 }
 
 .preview-modal .modal-content {
-    background: #000;
-    border: none;
+    background: var(--bg-surface, #1f2127);
+    border: 1px solid var(--border-default, #303540);
     border-radius: 8px;
 }
 
 .preview-modal .modal-header {
-    background: #333;
-    border-bottom: 1px solid #555;
-    color: #fff;
+    background: var(--bg-subtle, #262931);
+    border-bottom: 1px solid var(--border-default, #303540);
+    color: var(--text-primary, #dce0e8);
 }
 
 .preview-modal .modal-header .btn-close {
-    color: #fff;
     opacity: 0.8;
 }
 
@@ -725,7 +729,7 @@
 .preview-modal .modal-body {
     padding: 0;
     text-align: center;
-    background: #000;
+    background: var(--bg-canvas, #18191d);
     max-height: 80vh;
     overflow: auto;
 }
@@ -746,8 +750,8 @@
 }
 
 .preview-modal .modal-footer {
-    background: #333;
-    border-top: 1px solid #555;
+    background: var(--bg-subtle, #262931);
+    border-top: 1px solid var(--border-default, #303540);
     padding: 10px 15px;
 }
 
@@ -819,10 +823,10 @@
     justify-content: center;
     width: 26px;
     height: 26px;
-    border: 1px solid #667eea;
+    border: 1px solid var(--accent-border, #667eea);
     border-radius: 4px;
-    background: #ffffff;
-    color: #667eea;
+    background: var(--bg-surface, #ffffff);
+    color: var(--accent-primary, #667eea);
     font-weight: 700;
     line-height: 1;
     padding: 0;
@@ -830,8 +834,8 @@
 
 /* Состояние раскрыто */
 .equipment-toggle-btn--expanded {
-    border-color: #dc3545;
-    color: #dc3545;
+    border-color: var(--status-danger-border, #dc3545);
+    color: var(--status-danger-fg, #dc3545);
 }
 
 /* Эффект при наведении */
@@ -842,7 +846,7 @@
 
 /* Full Width Row - общие стили */
 .ag-full-width-row {
-    border-bottom: 1px solid #dee2e6 !important;
+    border-bottom: 1px solid var(--border-default, #dee2e6) !important;
 }
 
 .ag-full-width-row .equipment-detail-container {

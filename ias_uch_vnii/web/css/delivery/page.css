@@ -46,10 +46,26 @@
     min-height: 320px;
 }
 
+.delivery-page #agGridDeliveryContainer.ag-theme-quartz,
+#agGridDeliveryUnits.ag-theme-quartz {
+    --ag-background-color: var(--bg-surface, #ffffff);
+    --ag-foreground-color: var(--text-primary, #101828);
+    --ag-secondary-foreground-color: var(--text-secondary, #475569);
+    --ag-header-background-color: var(--bg-subtle, #e8eef4);
+    --ag-header-foreground-color: var(--text-primary, #1e293b);
+    --ag-row-hover-color: var(--accent-soft, #f1f5f9);
+    --ag-selected-row-background-color: var(--accent-soft, #edf5ff);
+    --ag-grid-line-color: var(--border-default, #cbd5e1);
+    --ag-border-color: var(--ag-grid-line-color);
+    --ag-row-border-color: var(--border-default, #cbd5e1);
+    --ag-input-background-color: var(--bg-input, var(--bg-surface, #ffffff));
+    --ag-input-border-color: var(--border-strong, #cbd5e1);
+}
+
 /* Ссылка на карточку в названии — как arm-link-to-card в «Учёт ТС» */
 #agGridDeliveryContainer .ag-cell a,
 #agGridDeliveryContainer .delivery-link-to-card {
-    color: var(--arm-text) !important;
+    color: var(--arm-text, var(--text-primary, #101828)) !important;
     text-decoration: none;
     font-weight: inherit;
     cursor: pointer;
@@ -57,7 +73,7 @@
 
 #agGridDeliveryContainer .ag-cell a:hover,
 #agGridDeliveryContainer .delivery-link-to-card:hover {
-    color: var(--arm-text) !important;
+    color: var(--arm-text, var(--text-primary, #101828)) !important;
     text-decoration: underline;
 }
 
@@ -70,7 +86,7 @@
 /* Карточка поставки — как модалка создания/просмотра техники */
 #deliveryCardModal .arm-create-modal__body.arm-view-modal__body {
     overflow-y: auto;
-    background: #f1f5f9;
+    background: var(--bg-canvas, #f1f5f9);
 }
 
 #deliveryCardModal .arm-view-card__title {
@@ -78,11 +94,11 @@
     font-weight: 500;
     text-transform: none;
     letter-spacing: normal;
-    color: var(--arm-modal-text-heading, #334155);
+    color: var(--arm-modal-text-heading, var(--text-primary, #334155));
     line-height: 1.35;
     padding: 0.75rem 1rem;
-    background: #f8fafc;
-    border-bottom: 1px solid var(--arm-border, #e2e8f0);
+    background: var(--bg-subtle, #f8fafc);
+    border-bottom: 1px solid var(--arm-border, var(--border-default, #e2e8f0));
     margin: 0;
 }
 
@@ -128,8 +144,8 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.65rem 1rem;
-    background: #f8fafc;
-    border-bottom: 1px solid var(--arm-border, #e2e8f0);
+    background: var(--bg-subtle, #f8fafc);
+    border-bottom: 1px solid var(--arm-border, var(--border-default, #e2e8f0));
 }
 
 #deliveryCardModal .delivery-view-card__head .arm-view-card__title {
@@ -164,7 +180,7 @@
 }
 
 #deliveryCardModal .delivery-lines-table tr.is-active {
-    background-color: rgba(37, 99, 235, 0.08);
+    background-color: var(--accent-soft, rgba(37, 99, 235, 0.08));
 }
 
 #deliveryCardModal .delivery-line-select {
@@ -249,7 +265,7 @@
 }
 
 #agGridDeliveryUnits .ag-cell-value a {
-    color: var(--arm-text, #334155) !important;
+    color: var(--arm-text, var(--text-primary, #334155)) !important;
     text-decoration: none;
 }
 
@@ -355,14 +371,14 @@ body.modal-open:has(#deliveryBulkModal.show):not(:has(#deliveryCardModal.show)) 
 .delivery-section-attachments--embedded {
     margin-top: 1.25rem;
     padding-top: 1rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .delivery-section-attachments__title {
     margin: 0 0 0.75rem;
     font-size: var(--ias-font-section-title, 0.875rem);
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .delivery-attachments-upload__row {
@@ -383,7 +399,7 @@ body.modal-open:has(#deliveryBulkModal.show):not(:has(#deliveryCardModal.show)) 
     align-items: center;
     gap: 0.35rem 0.75rem;
     padding: 0.35rem 0;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid var(--border-default, #e2e8f0);
 }
 
 .delivery-attachments-list__item:last-child {
@@ -391,7 +407,7 @@ body.modal-open:has(#deliveryBulkModal.show):not(:has(#deliveryCardModal.show)) 
 }
 
 .delivery-attachments-list__link {
-    color: var(--arm-text);
+    color: var(--arm-text, var(--text-primary, #101828));
     text-decoration: none;
 }
 

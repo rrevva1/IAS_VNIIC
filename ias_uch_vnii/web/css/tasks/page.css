@@ -3,12 +3,12 @@
  */
 
 .tasks-page {
-    --tasks-accent: #2563eb;
-    --tasks-accent-soft: #eff6ff;
-    --tasks-border: #e2e8f0;
-    --tasks-text: #334155;
-    --tasks-text-muted: #64748b;
-    --tasks-radius: 12px;
+    --tasks-accent: var(--accent-primary, #2563eb);
+    --tasks-accent-soft: var(--accent-soft, #eff6ff);
+    --tasks-border: var(--border-default, #e2e8f0);
+    --tasks-text: var(--text-primary, #334155);
+    --tasks-text-muted: var(--text-muted, #64748b);
+    --tasks-radius: var(--radius-lg, 12px);
     --tasks-font-base: var(--ias-font-body, 0.75rem);
     --tasks-font-title: var(--ias-font-section-title, 0.875rem);
     --tasks-font-control: var(--ias-font-body, 0.75rem);
@@ -99,7 +99,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     font-weight: 600;
     line-height: 1.3;
     margin: 0;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }
 
 .tasks-page__subtitle {
@@ -116,7 +116,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     gap: 0.55rem 0.75rem;
     margin-bottom: 0.65rem;
     padding: 0.65rem 0.75rem;
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     border: 1px solid var(--tasks-border);
     border-radius: var(--tasks-radius);
     flex-shrink: 0;
@@ -172,12 +172,12 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     margin-bottom: 0;
     border: 1px solid var(--tasks-border);
     border-radius: 999px;
-    color: #475569;
+    color: var(--text-secondary, #475569);
     font-size: var(--tasks-font-control);
     font-weight: 500;
     padding: 0.35rem 0.9rem;
     white-space: nowrap;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     line-height: 1.25;
     display: inline-flex;
     align-items: center;
@@ -198,15 +198,15 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-status-tabs .nav-link:hover {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #334155;
+    background: var(--bg-elevated, #f1f5f9);
+    border-color: var(--border-strong, #cbd5e1);
+    color: var(--text-primary, #334155);
 }
 
 .tasks-status-tabs .nav-link.active {
     background: var(--tasks-accent);
     border-color: var(--tasks-accent);
-    color: #fff;
+    color: var(--text-on-accent, #ffffff);
     font-weight: 600;
 }
 
@@ -287,7 +287,9 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     padding-left: 2.25rem;
     padding-right: 2.25rem;
     border-radius: 10px;
-    border-color: var(--tasks-border);
+    border-color: var(--border-strong, #cbd5e1);
+    background-color: var(--bg-input, #ffffff);
+    color: var(--text-primary, #0f172a);
     height: var(--tasks-control-height);
     font-size: var(--tasks-font-control);
     line-height: 1.25;
@@ -295,7 +297,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 .tasks-search__input:focus {
     border-color: var(--tasks-accent);
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    box-shadow: var(--focus-ring, 0 0 0 3px rgba(37, 99, 235, 0.15));
 }
 
 .tasks-search__clear {
@@ -319,8 +321,8 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-search__clear:hover {
-    color: #0f172a;
-    background: #f1f5f9;
+    color: var(--text-primary, #0f172a);
+    background: var(--bg-subtle, #f1f5f9);
 }
 
 .tasks-search__clear[hidden] {
@@ -350,51 +352,67 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 .tasks-page .btn-primary,
 .tasks-page .tasks-tool-btn.btn-primary {
-    background: var(--tasks-accent);
-    border-color: var(--tasks-accent);
+    background: var(--accent-primary, #2563eb);
+    border-color: var(--accent-primary, #2563eb);
+    color: var(--text-on-accent, #ffffff);
 }
 
 .tasks-page .btn-primary:hover,
 .tasks-page .tasks-tool-btn.btn-primary:hover {
-    background: #1d4ed8;
-    border-color: #1d4ed8;
+    background: var(--accent-hover, #1d4ed8);
+    border-color: var(--accent-hover, #1d4ed8);
+    color: var(--text-on-accent, #ffffff);
 }
 
 .tasks-page .btn-outline-primary {
-    color: var(--tasks-accent);
-    border-color: #93c5fd;
+    color: var(--accent-primary, #2563eb);
+    border-color: var(--accent-border, #93c5fd);
 }
 
 .tasks-page .btn-outline-primary:hover:not(:disabled) {
-    background: var(--tasks-accent-soft);
-    border-color: var(--tasks-accent);
-    color: #1d4ed8;
+    background: var(--accent-soft, #eff6ff);
+    border-color: var(--accent-primary, #2563eb);
+    color: var(--accent-hover, #1d4ed8);
 }
 
 .tasks-page .btn-outline-secondary {
-    border-color: var(--tasks-border);
-    color: #475569;
+    border-color: var(--border-strong, #cbd5e1);
+    color: var(--text-secondary, #475569);
+    background: var(--bg-surface, #ffffff);
 }
 
 .tasks-page .btn-outline-secondary:hover:not(:disabled) {
-    background: #f1f5f9;
-    border-color: #cbd5e1;
-    color: #0f172a;
+    background: var(--bg-subtle, #f1f5f9);
+    border-color: var(--accent-border, #cbd5e1);
+    color: var(--text-primary, #0f172a);
 }
 
 .tasks-page .btn-success {
-    background: #059669;
-    border-color: #059669;
+    background: var(--chart-bar-success, #059669);
+    border-color: var(--chart-bar-success, #059669);
+    color: var(--text-on-accent, #ffffff);
 }
 
 .tasks-page .btn-success:hover {
-    background: #047857;
-    border-color: #047857;
+    filter: brightness(0.92);
 }
 
 .tasks-page .btn-danger {
-    background: #dc2626;
-    border-color: #dc2626;
+    background: var(--chart-bar-danger, #dc2626);
+    border-color: var(--chart-bar-danger, #dc2626);
+    color: var(--text-on-accent, #ffffff);
+}
+
+[data-theme="dark"] .tasks-page .btn-success {
+    background: var(--status-ok-bg);
+    border-color: var(--status-ok-border);
+    color: var(--status-ok-fg);
+}
+
+[data-theme="dark"] .tasks-page .btn-danger {
+    background: var(--status-danger-bg);
+    border-color: var(--status-danger-border);
+    color: var(--status-danger-fg);
 }
 
 /* Карточка таблицы */
@@ -404,10 +422,10 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     display: flex;
     flex-direction: column;
     min-height: 240px;
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border: 1px solid var(--tasks-border);
     border-radius: var(--tasks-radius);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.06));
     overflow: hidden;
 }
 
@@ -446,19 +464,22 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 .tasks-page #agGridTasksContainer.ag-theme-quartz {
     --ag-font-size: 12px;
     --ag-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --ag-grid-line-color: #cbd5e1;
-    --ag-header-background-color: #e8eef4;
-    --ag-header-foreground-color: #1e293b;
+    --ag-grid-line-color: var(--border-default, #cbd5e1);
+    --ag-border-color: var(--border-default, #cbd5e1);
+    --ag-background-color: var(--bg-surface, #ffffff);
+    --ag-foreground-color: var(--text-primary, #334155);
+    --ag-header-background-color: var(--bg-subtle, #e8eef4);
+    --ag-header-foreground-color: var(--text-primary, #1e293b);
     --ag-header-height: 44px;
     --ag-row-height: 48px;
-    --ag-row-hover-color: #f1f5f9;
-    --ag-selected-row-background-color: #edf5ff;
-    --ag-active-color: #2563eb;
-    --ag-checkbox-checked-color: #2563eb;
-    --ag-checkbox-unchecked-color: #64748b;
-    --ag-checkbox-background-color: #ffffff;
+    --ag-row-hover-color: var(--bg-subtle, #f1f5f9);
+    --ag-selected-row-background-color: var(--accent-soft, #edf5ff);
+    --ag-active-color: var(--accent-primary, #2563eb);
+    --ag-checkbox-checked-color: var(--accent-primary, #2563eb);
+    --ag-checkbox-unchecked-color: var(--text-muted, #64748b);
+    --ag-checkbox-background-color: var(--bg-input, #ffffff);
     --ag-input-focus-box-shadow: none;
-    --tasks-row-selected-accent: #2563eb;
+    --tasks-row-selected-accent: var(--accent-primary, #2563eb);
 }
 
 .tasks-page #agGridTasksContainer .ag-header-cell,
@@ -474,10 +495,10 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 .tasks-page #agGridTasksContainer .ag-paging-panel {
     border-top: 1px solid var(--tasks-border);
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     padding: 8px 12px;
     font-size: var(--ias-font-body, 12px);
-    color: #475569;
+    color: var(--text-secondary, #475569);
     flex-shrink: 0;
 }
 
@@ -490,16 +511,16 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 .tasks-page #agGridTasksContainer .ag-paging-page-summary-panel {
     font-size: var(--ias-font-body, 12px);
     font-weight: 400;
-    color: #475569;
+    color: var(--text-secondary, #475569);
 }
 
 .tasks-page #agGridTasksContainer .ag-paging-button {
-    color: #334155;
+    color: var(--text-primary, #334155);
 }
 
 .tasks-page #agGridTasksContainer .ag-paging-button.ag-disabled {
-    color: #94a3b8;
-    opacity: 1;
+    color: var(--text-muted, #94a3b8);
+    opacity: 0.65;
 }
 
 /* Убрать стрелки у поля «размер страницы» в пагинации AG Grid */
@@ -549,7 +570,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-page #agGridTasksContainer .ag-row.ag-row-selected.ag-row-hover:not(.ag-full-width-row) .ag-cell[col-id="ag-Grid-SelectionColumn"] {
-    background-color: #dbeafe !important;
+    background-color: var(--accent-soft, #dbeafe) !important;
 }
 
 .tasks-page #agGridTasksContainer .ag-cell[col-id="ag-Grid-SelectionColumn"] .ag-cell-wrapper {
@@ -570,9 +591,9 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     min-width: 18px !important;
     min-height: 18px !important;
     margin: 0 auto !important;
-    border: 1.5px solid #94a3b8 !important;
+    border: 1.5px solid var(--border-strong, #94a3b8) !important;
     border-radius: 4px !important;
-    background-color: #fff !important;
+    background-color: var(--bg-input, #ffffff) !important;
     box-shadow: none !important;
     outline: none !important;
     overflow: hidden !important;
@@ -631,12 +652,12 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-page #agGridTasksContainer .ag-row.ag-row-selected.ag-row-hover:not(.ag-full-width-row) .ag-cell {
-    background-color: #dbeafe !important;
+    background-color: var(--accent-soft, #dbeafe) !important;
 }
 
 .tasks-grid-link {
     font-weight: 600;
-    color: #000;
+    color: var(--text-primary, #0f172a);
     text-decoration: none;
 }
 
@@ -649,7 +670,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-grid-link--description:hover {
-    color: #000;
+    color: var(--accent-primary, #2563eb);
     text-decoration: underline;
 }
 
@@ -667,11 +688,11 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 .tasks-grid-link:hover {
     text-decoration: underline;
-    color: #000;
+    color: var(--accent-primary, #2563eb);
 }
 
 .tasks-grid-empty {
-    color: #cbd5e1;
+    color: var(--text-muted, #94a3b8);
 }
 
 /* Статусы */
@@ -689,13 +710,13 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     text-overflow: ellipsis;
 }
 
-.tasks-status-pill--new { background: #dcfce7; color: #166534; }
-.tasks-status-pill--assigned { background: #dbeafe; color: #1e40af; }
-.tasks-status-pill--progress { background: #fef3c7; color: #92400e; }
-.tasks-status-pill--hold { background: #f1f5f9; color: #475569; }
-.tasks-status-pill--done { background: #e0f2fe; color: #075985; }
-.tasks-status-pill--cancelled { background: #fee2e2; color: #991b1b; }
-.tasks-status-pill--default { background: #f1f5f9; color: #475569; }
+.tasks-status-pill--new { background: var(--status-ok-bg, #dcfce7); color: var(--status-ok-fg, #166534); }
+.tasks-status-pill--assigned { background: var(--status-info-bg, #dbeafe); color: var(--status-info-fg, #1e40af); }
+.tasks-status-pill--progress { background: var(--status-warn-bg, #fef3c7); color: var(--status-warn-fg, #92400e); }
+.tasks-status-pill--hold { background: var(--status-neutral-bg, #f1f5f9); color: var(--status-neutral-fg, #475569); }
+.tasks-status-pill--done { background: var(--status-info-bg, #e0f2fe); color: var(--status-info-fg, #075985); }
+.tasks-status-pill--cancelled { background: var(--status-danger-bg, #fee2e2); color: var(--status-danger-fg, #991b1b); }
+.tasks-status-pill--default { background: var(--status-neutral-bg, #f1f5f9); color: var(--status-neutral-fg, #475569); }
 
 .tasks-page .tasks-grid-select {
     font-size: 0.75rem;
@@ -708,13 +729,13 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     box-sizing: border-box;
 }
 
-.tasks-page .status-change-ag[data-status-code="new"] { background: #f0fdf4; border-color: #86efac; color: #166534; }
-.tasks-page .status-change-ag[data-status-code="executor_assigned"] { background: #eff6ff; border-color: #93c5fd; color: #1e40af; }
-.tasks-page .status-change-ag[data-status-code="in_progress"] { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
-.tasks-page .status-change-ag[data-status-code="on_hold"] { background: #f8fafc; border-color: #cbd5e1; color: #475569; }
+.tasks-page .status-change-ag[data-status-code="new"] { background: var(--status-ok-bg, #f0fdf4); border-color: var(--status-ok-border, #86efac); color: var(--status-ok-fg, #166534); }
+.tasks-page .status-change-ag[data-status-code="executor_assigned"] { background: var(--status-info-bg, #eff6ff); border-color: var(--status-info-border, #93c5fd); color: var(--status-info-fg, #1e40af); }
+.tasks-page .status-change-ag[data-status-code="in_progress"] { background: var(--status-warn-bg, #fffbeb); border-color: var(--status-warn-border, #fcd34d); color: var(--status-warn-fg, #92400e); }
+.tasks-page .status-change-ag[data-status-code="on_hold"] { background: var(--status-neutral-bg, #f8fafc); border-color: var(--status-neutral-border, #cbd5e1); color: var(--status-neutral-fg, #475569); }
 .tasks-page .status-change-ag[data-status-code="resolved"],
-.tasks-page .status-change-ag[data-status-code="closed"] { background: #f0f9ff; border-color: #7dd3fc; color: #075985; }
-.tasks-page .status-change-ag[data-status-code="cancelled"] { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+.tasks-page .status-change-ag[data-status-code="closed"] { background: var(--status-info-bg, #f0f9ff); border-color: var(--status-info-border, #7dd3fc); color: var(--status-info-fg, #075985); }
+.tasks-page .status-change-ag[data-status-code="cancelled"] { background: var(--status-danger-bg, #fef2f2); border-color: var(--status-danger-border, #fca5a5); color: var(--status-danger-fg, #991b1b); }
 
 .tasks-page .executor-change-ag {
     font-size: 0.8125rem;
@@ -738,10 +759,10 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     width: 32px;
     height: 32px;
     padding: 0;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border-strong, #cbd5e1);
     border-radius: 8px;
-    background: #fff;
-    color: #2563eb;
+    background: var(--bg-surface, #ffffff);
+    color: var(--accent-primary, #2563eb);
     font-size: 1.1rem;
     font-weight: 600;
     line-height: 1;
@@ -750,14 +771,14 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-page .equipment-toggle-btn:hover {
-    background: #eff6ff;
-    border-color: #93c5fd;
+    background: var(--accent-soft, #eff6ff);
+    border-color: var(--accent-border, #93c5fd);
 }
 
 .tasks-page .equipment-toggle-btn--expanded {
-    background: #2563eb;
-    border-color: #2563eb;
-    color: #fff;
+    background: var(--accent-primary, #2563eb);
+    border-color: var(--accent-primary, #2563eb);
+    color: var(--text-on-accent, #ffffff);
 }
 
 /* Вложения в ячейке */
@@ -775,26 +796,26 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     width: 30px;
     height: 30px;
     border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    color: #475569;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-subtle, #f8fafc);
+    color: var(--text-secondary, #475569);
     text-decoration: none !important;
     transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 
 .tasks-attachment-chip:hover {
-    background: #eff6ff;
-    border-color: #93c5fd;
-    color: #2563eb;
+    background: var(--accent-soft, #eff6ff);
+    border-color: var(--accent-border, #93c5fd);
+    color: var(--accent-primary, #2563eb);
     transform: translateY(-1px);
 }
 
 .tasks-attachment-chip--preview {
-    color: #2563eb;
+    color: var(--accent-primary, #2563eb);
 }
 
 .tasks-attachment-chip--file {
-    color: #059669;
+    color: var(--status-ok-fg, #059669);
 }
 
 /* Карточка просмотра / формы */
@@ -807,10 +828,10 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 .tasks-detail-card,
 .tasks-form-card {
-    background: #fff;
+    background: var(--bg-surface, #ffffff);
     border: 1px solid var(--tasks-border);
     border-radius: var(--tasks-radius);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.06));
     padding: 1.25rem 1.5rem;
     margin-bottom: 1rem;
 }
@@ -824,7 +845,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
     width: 28%;
     font-weight: 600;
     color: var(--tasks-text-muted);
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     border-color: var(--tasks-border) !important;
     font-size: var(--tasks-font-base);
 }
@@ -835,7 +856,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 }
 
 .tasks-panel {
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     border: 1px solid var(--tasks-border);
     border-radius: var(--tasks-radius);
     padding: 1rem 1.25rem;
@@ -845,7 +866,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 .tasks-panel__title {
     font-size: var(--ias-font-section-title, 0.875rem);
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     margin: 0 0 0.75rem;
     display: flex;
     align-items: center;
@@ -867,14 +888,14 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 
 /* Модальные окна заявок */
 .tasks-modal .modal-header {
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     border-bottom: 1px solid var(--tasks-border);
 }
 
 .tasks-modal .modal-title {
     font-size: 1rem;
     font-weight: 600;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -893,6 +914,7 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 .tasks-modal .modal-footer .btn-primary {
     background: var(--tasks-accent);
     border-color: var(--tasks-accent);
+    color: var(--text-on-accent, #ffffff);
 }
 
 /* Статистика */
@@ -905,12 +927,13 @@ body.app-body.modal-open:has(.tasks-page--grid) {
 .tasks-page--stats .card {
     border-radius: var(--tasks-radius);
     border-color: var(--tasks-border);
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    background: var(--bg-surface, #ffffff);
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.05));
 }
 
 .tasks-page--stats .card-header {
-    background: #f8fafc;
+    background: var(--bg-subtle, #f8fafc);
     font-weight: 600;
     font-size: 0.9375rem;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
 }

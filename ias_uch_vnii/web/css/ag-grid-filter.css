@@ -6,8 +6,16 @@
 .ag-popup-child .ag-filter {
     min-width: 12rem;
     max-width: 22rem;
+    --ag-background-color: var(--bg-elevated, #ffffff);
+    --ag-foreground-color: var(--text-primary, #101828);
+    --ag-secondary-foreground-color: var(--text-secondary, #475467);
+    --ag-border-color: var(--border-default, #e2e8f0);
+    --ag-control-panel-background-color: var(--bg-elevated, #ffffff);
+    --ag-input-background-color: var(--bg-input, var(--bg-surface, #ffffff));
+    --ag-input-border-color: var(--border-strong, #cbd5e1);
+    --ag-input-focus-border-color: var(--accent-primary, #1D4ED8);
     --ag-input-focus-box-shadow: var(--focus-ring, 0 0 0 3px rgba(29, 78, 216, 0.25));
-    --ag-input-error-focus-box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.25);
+    --ag-input-error-focus-box-shadow: 0 0 0 3px var(--status-danger-border, rgba(180, 35, 24, 0.25));
 }
 
 .ag-filter-body-wrapper {
@@ -35,7 +43,7 @@
     justify-content: stretch;
     padding: 0.5rem 0.65rem 0.65rem;
     margin-top: 0.15rem;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid var(--border-default, #e2e8f0);
 }
 
 .ag-popup .ag-filter-apply-panel-button,
@@ -47,15 +55,16 @@
     font-size: 0.8125rem;
     font-weight: 600;
     border-radius: 8px;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: #334155;
+    border: 1px solid var(--border-strong, #cbd5e1);
+    background: var(--bg-subtle, #f8fafc);
+    color: var(--text-primary, #334155);
 }
 
 .ag-popup .ag-filter-apply-panel-button:hover,
 .ag-popup-child .ag-filter-apply-panel-button:hover {
-    background: #f1f5f9;
-    border-color: #94a3b8;
+    background: var(--accent-soft, #f1f5f9);
+    border-color: var(--accent-border, #94a3b8);
+    color: var(--text-primary, #101828);
 }
 
 /* Скрыть «Применить», если когда-либо включится в параметрах */

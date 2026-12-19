@@ -474,19 +474,70 @@ $navConfig = [
 
                     <div class="ias-profile-popover__divider" role="separator"></div>
 
-                    <button type="button"
-                            class="ias-profile-popover__item"
-                            role="menuitem"
-                            data-ias-toggle-theme
-                            aria-pressed="false"
-                            aria-label="Переключить на тёмную тему"
-                            title="Тема: Светлая">
-                        <i class="fas fa-moon" aria-hidden="true" data-ias-theme-icon></i>
-                        <span class="ias-profile-popover__item-body">
-                            <span>Тема</span>
-                            <span class="ias-profile-popover__value" data-ias-theme-label>Светлая</span>
-                        </span>
-                    </button>
+                    <div class="ias-appearance" role="group" aria-label="Оформление интерфейса">
+                        <div class="ias-appearance__block">
+                            <div class="ias-appearance__label">Режим</div>
+                            <div class="ias-mode-segment" role="group" aria-label="Режим темы">
+                                <button type="button"
+                                        class="ias-mode-segment__btn"
+                                        data-ias-set-mode="light"
+                                        aria-pressed="false"
+                                        title="Светлая тема">
+                                    <i class="fas fa-sun" aria-hidden="true"></i>
+                                    <span>Светлая</span>
+                                </button>
+                                <button type="button"
+                                        class="ias-mode-segment__btn"
+                                        data-ias-set-mode="dark"
+                                        aria-pressed="false"
+                                        title="Тёмная тема">
+                                    <i class="fas fa-moon" aria-hidden="true"></i>
+                                    <span>Тёмная</span>
+                                </button>
+                                <button type="button"
+                                        class="ias-mode-segment__btn"
+                                        data-ias-set-mode="system"
+                                        aria-pressed="false"
+                                        title="Как в системе">
+                                    <i class="fas fa-circle-half-stroke" aria-hidden="true"></i>
+                                    <span>Авто</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="ias-appearance__block">
+                            <div class="ias-appearance__label">Палитра</div>
+                            <div class="ias-preset-grid" role="group" aria-label="Цветовая палитра">
+                                <?php
+                                $themePresets = [
+                                    ['id' => 'antigravity', 'label' => 'Antigravity', 'title' => 'Antigravity — мягкий графит'],
+                                    ['id' => 'tokyo-night', 'label' => 'Tokyo Night', 'title' => 'Tokyo Night — вечерний индиго'],
+                                    ['id' => 'slate', 'label' => 'Сланцевая', 'title' => 'Сланцевая (Nord) — спокойный арктический'],
+                                    ['id' => 'solarized', 'label' => 'Solarized', 'title' => 'Solarized — бережный к глазам'],
+                                    ['id' => 'emerald', 'label' => 'Изумрудная', 'title' => 'Изумрудная — приглушённый хвойный'],
+                                    ['id' => 'stone', 'label' => 'Камень', 'title' => 'Камень (Stone) — тёплый матовый графит'],
+                                ];
+                                foreach ($themePresets as $presetItem):
+                                ?>
+                                    <button type="button"
+                                            class="ias-preset-btn"
+                                            data-ias-set-preset="<?= Html::encode($presetItem['id']) ?>"
+                                            aria-pressed="false"
+                                            title="<?= Html::encode($presetItem['title']) ?>">
+                                        <span class="ias-preset-swatch" aria-hidden="true">
+                                            <span class="ias-preset-swatch__c"></span>
+                                            <span class="ias-preset-swatch__s"></span>
+                                            <span class="ias-preset-swatch__a"></span>
+                                        </span>
+                                        <span class="ias-preset-btn__name"><?= Html::encode($presetItem['label']) ?></span>
+                                        <i class="fas fa-check ias-preset-btn__check" aria-hidden="true"></i>
+                                    </button>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="ias-profile-popover__divider" role="separator"></div>
 
                     <button type="button"
                             class="ias-profile-popover__item"
