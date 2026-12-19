@@ -404,6 +404,27 @@ body.app-body .form-select {
     padding-bottom: var(--control-padding-y);
 }
 
+body.app-body select.form-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 14px 10px;
+    padding-right: 2.35rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+body.app-body .alert[hidden] {
+    display: none !important;
+}
+
+body.app-body select.form-select::picker-icon {
+    display: none;
+}
+
 body.app-body .form-control-sm:not(textarea),
 body.app-body .form-select-sm {
     min-height: calc(var(--control-height) - 6px);
@@ -606,6 +627,11 @@ body.app-body .ag-theme-quartz .ag-header {
 body.app-body .ag-theme-quartz .ag-header-cell-text {
     font-weight: 600;
     color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: normal;
+    overflow-wrap: normal;
 }
 
 body.app-body .ag-theme-quartz .ag-paging-panel {
@@ -911,6 +937,47 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
 }
 
 /* Тёмные поверхности внутренних панелей приложения */
+[data-theme="dark"] body.app-body .arm-page,
+[data-theme="dark"] body.app-body .tasks-page,
+[data-theme="dark"] body.app-body .users-page,
+[data-theme="dark"] body.app-body .work-tasks-page {
+    --arm-accent: var(--accent-primary);
+    --arm-accent-soft: var(--accent-soft);
+    --arm-border: var(--border-default);
+    --arm-text: var(--text-primary);
+    --arm-text-muted: var(--text-muted);
+    --tasks-accent: var(--accent-primary);
+    --tasks-accent-soft: var(--accent-soft);
+    --tasks-border: var(--border-default);
+    --tasks-text: var(--text-primary);
+    --tasks-text-muted: var(--text-muted);
+    --users-accent: var(--accent-primary);
+    --users-accent-soft: var(--accent-soft);
+    --users-border: var(--border-default);
+    --users-text: var(--text-primary);
+    --users-text-muted: var(--text-muted);
+    --wt-accent: var(--accent-primary);
+    --wt-accent-soft: var(--accent-soft);
+    --wt-border: var(--border-default);
+    --wt-text: var(--text-primary);
+    --wt-text-muted: var(--text-muted);
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .arm-command-bar,
+[data-theme="dark"] body.app-body .tasks-command-bar,
+[data-theme="dark"] body.app-body .users-command-bar,
+[data-theme="dark"] body.app-body .arm-toolbar__group,
+[data-theme="dark"] body.app-body .arm-toolbar--header .arm-toolbar__group,
+[data-theme="dark"] body.app-body .tasks-command-bar__tools {
+    background: var(--bg-subtle) !important;
+    border-color: var(--border-default) !important;
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .arm-grid-card,
+[data-theme="dark"] body.app-body .users-grid-card,
+[data-theme="dark"] body.app-body .tasks-grid-card,
 [data-theme="dark"] body.app-body .tasks-panel,
 [data-theme="dark"] body.app-body .tasks-kpi-panel,
 [data-theme="dark"] body.app-body .profile-card,
@@ -921,12 +988,211 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
 [data-theme="dark"] body.app-body .about-card,
 [data-theme="dark"] body.app-body .dashboard-widget,
 [data-theme="dark"] body.app-body .dashboard-kpi-card {
-    background-color: var(--bg-surface);
-    border-color: var(--border-default);
+    background-color: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
     color: var(--text-primary);
 }
 
-/* AG Grid тёмная тема: попапы, фильтры и редакторы */
+[data-theme="dark"] body.app-body .arm-type-tabs .nav-link,
+[data-theme="dark"] body.app-body .tasks-status-tabs .nav-link,
+[data-theme="dark"] body.app-body .users-role-tabs .nav-link {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] body.app-body .arm-type-tabs .nav-link:hover,
+[data-theme="dark"] body.app-body .tasks-status-tabs .nav-link:hover,
+[data-theme="dark"] body.app-body .users-role-tabs .nav-link:hover {
+    background: var(--bg-elevated) !important;
+    border-color: var(--accent-border) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .arm-type-tabs .nav-link.active,
+[data-theme="dark"] body.app-body .tasks-status-tabs .nav-link.active,
+[data-theme="dark"] body.app-body .users-role-tabs .nav-link.active {
+    background: var(--accent-primary) !important;
+    border-color: var(--accent-primary) !important;
+    color: var(--text-on-accent) !important;
+}
+
+[data-theme="dark"] body.app-body .arm-page__title,
+[data-theme="dark"] body.app-body .tasks-page__title,
+[data-theme="dark"] body.app-body .users-page__title,
+[data-theme="dark"] body.app-body .arm-search__clear:hover {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .arm-search__clear:hover {
+    background: var(--bg-elevated);
+}
+
+[data-theme="dark"] body.app-body .audit-filters,
+[data-theme="dark"] body.app-body .section-grid-page .section-filters {
+    border-top-color: var(--border-default);
+}
+
+[data-theme="dark"] body.app-body .audit-filters__label,
+[data-theme="dark"] body.app-body .section-grid-page .section-filters__label {
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] body.app-body .arm-selection-bar {
+    background: var(--accent-soft);
+    border-top-color: var(--accent-border);
+}
+
+[data-theme="dark"] body.app-body .arm-selection-bar__text {
+    color: var(--text-primary);
+}
+
+/* Kanban-доска и карточки задач в тёмной теме */
+[data-theme="dark"] body.app-body .work-kanban__column {
+    background: var(--bg-subtle) !important;
+    border-color: var(--border-default) !important;
+    box-shadow: none;
+}
+
+[data-theme="dark"] body.app-body .work-kanban__column-header {
+    background: var(--bg-elevated) !important;
+    border-bottom-color: var(--border-default) !important;
+}
+
+[data-theme="dark"] body.app-body .work-kanban__column-title {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .work-kanban__column-count {
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] body.app-body .work-kanban__cards {
+    background: var(--bg-subtle) !important;
+}
+
+[data-theme="dark"] body.app-body .work-task-card,
+[data-theme="dark"] body.app-body .work-tasks-closed-item {
+    background: var(--bg-surface) !important;
+    border-color: var(--border-strong) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .work-task-card__name,
+[data-theme="dark"] body.app-body .work-task-card__link,
+[data-theme="dark"] body.app-body .work-task-card__person-name,
+[data-theme="dark"] body.app-body .work-tasks-closed-item__name {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .work-task-card__desc-wrap,
+[data-theme="dark"] body.app-body .work-task-card__person,
+[data-theme="dark"] body.app-body .work-task-card__time-in-status,
+[data-theme="dark"] body.app-body .work-tasks-closed-item__desc {
+    background: var(--bg-subtle) !important;
+    border-color: var(--border-default) !important;
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] body.app-body .work-task-card__desc,
+[data-theme="dark"] body.app-body .work-task-card__person-label,
+[data-theme="dark"] body.app-body .work-task-card__id,
+[data-theme="dark"] body.app-body .work-task-card__request-link {
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] body.app-body .work-task-card__status-control,
+[data-theme="dark"] body.app-body .work-task-card__footer {
+    border-top-color: var(--border-default) !important;
+}
+
+/* AG Grid тёмная тема: переопределение локальных ID-селекторов страниц */
+[data-theme="dark"] body.app-body .ag-theme-quartz,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz,
+[data-theme="dark"] body.app-body .references-page .references-grid-host.ag-theme-quartz {
+    --ag-background-color: var(--bg-surface) !important;
+    --ag-odd-row-background-color: var(--bg-surface) !important;
+    --ag-header-background-color: var(--bg-subtle) !important;
+    --ag-header-foreground-color: var(--text-secondary) !important;
+    --ag-foreground-color: var(--text-primary) !important;
+    --ag-data-color: var(--text-primary) !important;
+    --ag-secondary-foreground-color: var(--text-secondary) !important;
+    --ag-grid-line-color: var(--border-default) !important;
+    --ag-border-color: var(--border-default) !important;
+    --ag-row-border-color: var(--border-default) !important;
+    --ag-row-hover-color: var(--bg-elevated) !important;
+    --ag-selected-row-background-color: var(--accent-soft) !important;
+    --ag-active-color: var(--accent-primary) !important;
+    --ag-checkbox-checked-color: var(--accent-primary) !important;
+    --ag-checkbox-unchecked-color: var(--text-muted) !important;
+    --ag-checkbox-background-color: var(--bg-surface) !important;
+    --ag-control-panel-background-color: var(--bg-elevated) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-root-wrapper,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-root-wrapper {
+    background-color: var(--bg-surface) !important;
+    border-color: var(--border-default) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-header,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-header,
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-header-cell,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-header-cell {
+    background-color: var(--bg-subtle) !important;
+    border-color: var(--border-default) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-header-cell-text,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-header-cell-text {
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-cell,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-cell {
+    color: var(--text-primary) !important;
+    border-color: var(--border-default) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-row:not(.ag-full-width-row):not(.ag-row-selected):not(.ag-row-hover) .ag-cell,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-row:not(.ag-full-width-row):not(.ag-row-selected):not(.ag-row-hover) .ag-cell {
+    background-color: var(--bg-surface) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-row.ag-row-hover:not(.ag-row-selected):not(.ag-full-width-row) .ag-cell,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-row.ag-row-hover:not(.ag-row-selected):not(.ag-full-width-row) .ag-cell {
+    background-color: var(--bg-elevated) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-row.ag-row-selected:not(.ag-full-width-row) .ag-cell,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-row.ag-row-selected:not(.ag-full-width-row) .ag-cell {
+    background-color: var(--accent-soft) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-paging-panel,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-paging-panel {
+    background-color: var(--bg-subtle) !important;
+    border-top-color: var(--border-default) !important;
+    color: var(--text-secondary) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-checkbox-input-wrapper,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-checkbox-input-wrapper {
+    background-color: var(--bg-elevated) !important;
+    border-radius: 4px;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-checkbox-input-wrapper::after,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-checkbox-input-wrapper::after {
+    color: var(--text-muted) !important;
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-checkbox-input-wrapper.ag-checked::after,
+[data-theme="dark"] body.app-body [id^="agGrid"].ag-theme-quartz .ag-checkbox-input-wrapper.ag-checked::after {
+    color: var(--accent-primary) !important;
+}
+
 [data-theme="dark"] body.app-body .ag-theme-quartz .ag-menu,
 [data-theme="dark"] body.app-body .ag-theme-quartz .ag-popup-child,
 [data-theme="dark"] body.app-body .ag-theme-quartz .ag-filter-wrapper {
@@ -1323,7 +1589,7 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
 .ias-profile-popover__item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--space-2);
     width: 100%;
     padding: 0.48rem 0.65rem;
@@ -1359,6 +1625,7 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
 }
 
 .ias-profile-popover__value {
+    margin-left: auto;
     font-size: var(--ias-font-caption);
     color: var(--text-muted);
     white-space: nowrap;
@@ -1506,6 +1773,10 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
     padding: var(--space-3) var(--space-5);
     background: var(--bg-subtle);
     border-top: 1px solid var(--border-default);
+}
+
+body:has(#yii-debug-toolbar) .ias-drawer__footer {
+    padding-right: 8.5rem;
 }
 
 .ias-drawer__footer[hidden],

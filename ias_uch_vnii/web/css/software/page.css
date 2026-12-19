@@ -344,30 +344,47 @@
 
 /* --- Командная панель списка лицензий --- */
 .software-page .software-command-bar {
-    grid-template-columns: minmax(220px, 1fr) auto auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.75rem;
 }
 
 .software-page .software-command-bar__search {
-    max-width: none;
+    flex: 1 1 220px;
+    max-width: 300px;
+    min-width: 180px;
 }
 
 .software-command-bar__filters {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.5rem 0.65rem;
+    flex: 1 1 auto;
+    gap: 0.45rem 0.65rem;
     min-width: 0;
+}
+
+.software-page .software-command-bar .arm-command-bar__tools {
+    margin-left: auto;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
 }
 
 .software-command-bar__filters-label {
     font-size: 0.75rem;
     font-weight: 600;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
+.software-command-bar__presets {
+    flex-wrap: wrap;
+}
+
 .software-command-bar__presets .btn {
-    min-width: 4.5rem;
+    min-width: 0;
+    white-space: nowrap;
 }
 
 .software-command-bar__expiring {
@@ -378,7 +395,7 @@
 
 .software-command-bar__expiring-text {
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--text-muted, #64748b);
     white-space: nowrap;
 }
 
@@ -388,13 +405,14 @@
 }
 
 .software-command-bar__expiring-input:disabled {
-    background-color: #f1f5f9;
-    color: #94a3b8;
+    background-color: var(--bg-subtle, #f1f5f9);
+    color: var(--text-muted, #94a3b8);
 }
 
 @media (max-width: 991.98px) {
-    .software-page .software-command-bar {
-        grid-template-columns: 1fr;
+    .software-page .software-command-bar__search {
+        flex: 1 1 100%;
+        max-width: none;
     }
 
     .software-command-bar__filters {

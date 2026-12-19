@@ -59,7 +59,7 @@ $this->params['breadcrumbs'] = [];
         </div>
     </div>
 
-    <div id="uecGridErrorBanner" class="alert alert-danger d-flex align-items-center justify-content-between gap-2 mb-2" role="alert" hidden>
+    <div id="uecGridErrorBanner" class="alert alert-danger d-none align-items-center justify-content-between gap-2 mb-2" role="alert" hidden>
         <span id="uecGridErrorText">Не удалось загрузить данные карточек.</span>
         <button type="button" class="btn btn-sm btn-outline-danger" id="uecRetryLoad">Повторить</button>
     </div>

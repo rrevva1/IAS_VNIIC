@@ -5,6 +5,8 @@
     'use strict';
 
     var gridApi;
+    var activeLoadController = null;
+    var loadRequestSeq = 0;
 
     function escapeHtml(str) {
         var div = document.createElement('div');
@@ -46,8 +48,12 @@
             if (textEl) {
                 textEl.textContent = message;
             }
+            banner.classList.remove('d-none');
+            banner.classList.add('d-flex');
             banner.hidden = false;
         } else {
+            banner.classList.remove('d-flex');
+            banner.classList.add('d-none');
             banner.hidden = true;
         }
     }
@@ -136,12 +142,27 @@
         if (!gridApi) {
             return;
         }
-        fetch(buildDataUrl(50000, 0, []), {
+        if (activeLoadController && typeof activeLoadController.abort === 'function') {
+            activeLoadController.abort();
+        }
+        activeLoadController = typeof AbortController === 'function' ? new AbortController() : null;
+        var seq = ++loadRequestSeq;
+        setErrorBanner('');
+
+        var fetchOpts = {
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
-        })
+        };
+        if (activeLoadController) {
+            fetchOpts.signal = activeLoadController.signal;
+        }
+
+        fetch(buildDataUrl(50000, 0, []), fetchOpts)
             .then(function(r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
             .then(function(result) {
+                if (seq !== loadRequestSeq) {
+                    return;
+                }
                 if (!result || !result.success || !Array.isArray(result.data)) {
                     return Promise.reject(new Error((result && result.message) || 'Некорректный ответ сервера'));
                 }
@@ -149,6 +170,9 @@
                 gridApi.setGridOption('rowData', result.data);
             })
             .catch(function(err) {
+                if (seq !== loadRequestSeq || (err && err.name === 'AbortError')) {
+                    return;
+                }
                 console.error('AG Grid (Карточки): ошибка загрузки', err);
                 var msg = 'Не удалось загрузить список карточек' + (err && err.message ? ' (' + err.message + ')' : '') + '.';
                 setErrorBanner(msg);

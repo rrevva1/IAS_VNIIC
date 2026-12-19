@@ -561,7 +561,6 @@
             domLayout: 'normal',
             rowStyle: { cursor: 'pointer' },
             localeText: localeTextRu,
-            sideBar: 'columns',
             onRowClicked: function(params) {
                 if (!params || !params.data) {
                     return;

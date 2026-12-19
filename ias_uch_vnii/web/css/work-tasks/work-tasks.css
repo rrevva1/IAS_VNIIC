@@ -27,19 +27,34 @@
     flex: 0 0 auto;
 }
 
-/* Командная панель: кнопки и фильтры в одной строке */
+/* Командная панель: адаптивный перенос без наложений */
 .arm-page.work-tasks-page .work-tasks-command-form.arm-command-bar {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0.55rem 0.75rem;
+}
+
+.arm-page.work-tasks-page .work-tasks-command-form .arm-search {
+    flex: 1 1 200px;
+    max-width: 260px;
+    min-width: 170px;
+}
+
+.arm-page.work-tasks-page .work-tasks-command-form .arm-command-bar__tabs {
+    flex: 0 0 auto;
+    overflow: visible;
 }
 
 .arm-page.work-tasks-page .arm-command-bar__tools {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
     align-self: center;
-    gap: 0.35rem;
-    flex-shrink: 0;
+    gap: 0.4rem;
+    flex: 1 1 auto;
+    margin-left: auto;
     min-width: 0;
 }
 
@@ -1909,43 +1924,20 @@
 }
 
 /* Адаптивность раздела «Задачи» */
-@media (max-width: 1100px) {
-    .arm-page.work-tasks-page .work-tasks-command-form.arm-command-bar {
-        grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto;
-        align-items: center;
-    }
-}
-
 @media (max-width: 991.98px) {
     .arm-page.work-tasks-page .work-tasks-board-card {
         height: calc(100dvh - 210px);
         max-height: calc(100dvh - 150px);
     }
 
-    .arm-page.work-tasks-page .work-tasks-command-form.arm-command-bar {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            "search search"
-            "tabs tools";
-        align-items: center;
-        gap: 0.5rem 0.65rem;
-    }
-
     .arm-page.work-tasks-page .work-tasks-command-form .arm-search {
-        grid-area: search;
-    }
-
-    .arm-page.work-tasks-page .work-tasks-command-form .arm-command-bar__tabs {
-        grid-area: tabs;
-        min-width: 0;
+        flex: 1 1 100%;
+        max-width: none;
     }
 
     .arm-page.work-tasks-page .work-tasks-command-form .arm-command-bar__tools {
-        grid-area: tools;
-        justify-content: flex-end;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
+        justify-content: flex-start;
+        flex-wrap: wrap;
         max-width: 100%;
     }
 
@@ -1995,8 +1987,8 @@
     }
 
     .work-kanban__column {
-        flex: 1 1 0;
-        min-width: 180px;
+        flex: 1 1 240px;
+        min-width: 235px;
         max-width: none;
     }
 }
@@ -2338,7 +2330,7 @@
 
 .work-task-card--kanban .work-task-card__person {
     display: grid;
-    grid-template-columns: 5.25rem minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: 0.45rem;
     margin: 0;
@@ -2491,9 +2483,8 @@
 }
 
 .arm-page.work-tasks-page.work-tasks-page--closed .arm-command-bar__tools {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    overflow-x: auto;
     gap: 0.45rem;
 }
 

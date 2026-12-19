@@ -100,10 +100,10 @@ body.app-body.modal-open:has(.users-page--grid) {
 }
 
 .users-command-bar {
-    display: grid;
-    grid-template-columns: minmax(200px, 280px) minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem 0.85rem;
+    gap: 0.55rem 0.75rem;
     margin-bottom: 0.65rem;
     padding: 0.65rem 0.75rem;
     background: #f8fafc;
@@ -115,7 +115,9 @@ body.app-body.modal-open:has(.users-page--grid) {
 
 .users-search {
     position: relative;
-    min-width: 0;
+    flex: 1 1 210px;
+    max-width: 280px;
+    min-width: 180px;
 }
 
 .users-search__icon {
@@ -154,18 +156,17 @@ body.app-body.modal-open:has(.users-page--grid) {
 .users-command-bar__tabs {
     display: flex;
     align-items: center;
+    flex: 1 1 auto;
     min-width: 0;
-    overflow-x: auto;
-    overflow-y: visible;
+    overflow: visible;
 }
 
 .users-role-tabs {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.35rem;
     margin: 0;
     padding: 0;
-    padding-bottom: 0.25rem;
     border-bottom: none;
     list-style: none;
 }
@@ -199,11 +200,13 @@ body.app-body.modal-open:has(.users-page--grid) {
 }
 
 .users-command-bar__tools {
-    display: inline-flex;
-    flex-wrap: nowrap;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
     gap: 0.35rem;
-    flex-shrink: 0;
+    max-width: 100%;
 }
 
 .users-tool-btn {

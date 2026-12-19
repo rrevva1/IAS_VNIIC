@@ -127,8 +127,8 @@
                 width: 110,
                 filter: 'agTextColumnFilter',
             },
-            { headerName: 'Статус', field: 'status_label', width: 110 },
-            { headerName: 'Единиц', field: 'units_total', width: 85 },
+            { headerName: 'Статус', field: 'status_label', width: 125, minWidth: 115 },
+            { headerName: 'Единиц', field: 'units_total', width: 105, minWidth: 95 },
         ];
 
         var gridOpts = {
@@ -138,7 +138,6 @@
             defaultColDef: utils.mergeDefaultColDef(),
             pagination: false,
             domLayout: 'normal',
-            getRowHeight: function() { return 36; },
             onGridReady: function(params) {
                 listApi = params.api;
                 window.deliveryListGridApi = listApi;
