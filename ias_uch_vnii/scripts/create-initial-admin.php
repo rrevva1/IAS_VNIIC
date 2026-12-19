@@ -1,6 +1,7 @@
 <?php
 /**
- * Создаёт первого пользователя-администратора (admin / admin123), если в БД ещё нет пользователей.
+ * Создаёт первого пользователя-администратора (логин: admin), если в БД ещё нет пользователей.
+ * Пароль берётся из переменной окружения INITIAL_ADMIN_PASSWORD или генерируется случайно.
  * Запуск из каталога ias_uch_vnii:
  *   php scripts/create-initial-admin.php
  * или с полным путём к PHP:
@@ -22,7 +23,13 @@ if ($exists) {
     exit(0);
 }
 
-$passwordHash = Yii::$app->security->generatePasswordHash('admin123');
+$envPassword = getenv('INITIAL_ADMIN_PASSWORD');
+$isGenerated = ($envPassword === false || $envPassword === '');
+$initialPassword = $isGenerated
+    ? Yii::$app->security->generateRandomString(16)
+    : (string) $envPassword;
+
+$passwordHash = Yii::$app->security->generatePasswordHash($initialPassword);
 
 $db->createCommand()->insert('{{%users}}', [
     'username' => 'admin',
@@ -39,6 +46,9 @@ $roleId = $db->createCommand("SELECT id FROM {{%roles}} WHERE role_code = 'admin
 
 if (!$roleId) {
     echo "Пользователь создан (id=$userId). Роль 'admin' не найдена — назначьте роль вручную в user_roles.\n";
+    if ($isGenerated) {
+        echo "  Логин: admin\n  Сгенерированный пароль: {$initialPassword}\nНемедленно смените пароль после первого входа.\n";
+    }
     exit(0);
 }
 
@@ -49,4 +59,8 @@ $db->createCommand()->insert('{{%user_roles}}', [
     'assigned_at' => date('Y-m-d H:i:s'),
 ])->execute();
 
-echo "Готово. Создан пользователь:\n  Логин: admin\n  Пароль: admin123\nСмените пароль после первого входа.\n";
+if ($isGenerated) {
+    echo "Готово. Создан пользователь:\n  Логин: admin\n  Сгенерированный пароль: {$initialPassword}\nНемедленно смените пароль после первого входа.\n";
+} else {
+    echo "Готово. Создан пользователь:\n  Логин: admin\n  Пароль: задан через INITIAL_ADMIN_PASSWORD\nСмените пароль после первого входа.\n";
+}

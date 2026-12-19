@@ -1,12 +1,44 @@
 <?php
 
-// В Docker задаются переменные окружения (DB_HOST, DB_NAME, DB_USER, DB_PASSWORD).
-// Локально можно не задавать — используются значения по умолчанию.
-$host = getenv('DB_HOST') ?: 'localhost';
-$port = getenv('DB_PORT') ?: '5432';
-$dbname = getenv('DB_NAME') ?: 'ias_vniic';
-$username = getenv('DB_USER') ?: 'postgres';
-$password = getenv('DB_PASSWORD') ?: '12345';
+// Учётные данные БД читаются из переменных окружения (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
+// с резервным чтением из локального файла config/secrets-local.php (не отслеживается в Git).
+$secretsFile = __DIR__ . '/secrets-local.php';
+$secrets = is_file($secretsFile) ? require $secretsFile : [];
+$dbSecrets = is_array($secrets) && isset($secrets['db']) && is_array($secrets['db'])
+    ? $secrets['db']
+    : [];
+
+$readEnv = static function (string $name): ?string {
+    $val = getenv($name);
+    if ($val === false) {
+        return null;
+    }
+    $val = (string) $val;
+    return $val !== '' ? $val : null;
+};
+
+$readSecret = static function (string $key) use ($dbSecrets): ?string {
+    if (!isset($dbSecrets[$key])) {
+        return null;
+    }
+    $val = (string) $dbSecrets[$key];
+    return $val !== '' ? $val : null;
+};
+
+$host = $readEnv('DB_HOST') ?? $readSecret('host') ?? 'localhost';
+$port = $readEnv('DB_PORT') ?? $readSecret('port') ?? '5432';
+$dbname = $readEnv('DB_NAME') ?? $readSecret('dbname') ?? 'ias_vniic';
+$username = $readEnv('DB_USER') ?? $readSecret('username') ?? 'postgres';
+$password = $readEnv('DB_PASSWORD') ?? $readSecret('password');
+
+if ($password === null || $password === '') {
+    throw new \RuntimeException(
+        'Не задан пароль подключения к БД (DB_PASSWORD). '
+        . 'Установите переменную окружения DB_PASSWORD или скопируйте '
+        . 'config/secrets-local.example.php в config/secrets-local.php и укажите db.password.'
+    );
+}
+
 $yiiEnv = getenv('YII_ENV') ?: 'prod';
 
 return [

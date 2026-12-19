@@ -358,10 +358,10 @@ class TasksController extends Controller
 
         /** Если это POST запрос (отправка формы) */
         if ($this->request->isPost) {
-            /** Логирование для отладки загрузки файлов */
+            /** Логирование для отладки загрузки файлов (без дампа сырых данных POST) */
             Yii::info('=== КОНТРОЛЛЕР actionCreateModal (POST) ===', 'tasks');
-            Yii::info('$_FILES RAW: ' . json_encode($_FILES), 'tasks');
-            Yii::info('$_POST RAW: ' . json_encode($_POST), 'tasks');
+            Yii::info('POST ключи: ' . implode(', ', array_keys($this->request->post())), 'tasks');
+            Yii::info('$_FILES ключи: ' . implode(', ', array_keys($_FILES)), 'tasks');
             
             if ($model->load($this->request->post())) {
                 $model->requester_id = Yii::$app->user->id;
@@ -373,7 +373,6 @@ class TasksController extends Controller
                 $model->uploadFiles = $this->resolveTaskUploadFiles($model);
 
                 /** Логируем информацию о файлах для отладки */
-                Yii::info('POST данные: ' . json_encode($this->request->post()), 'tasks');
                 Yii::info('Загружено файлов: ' . (is_array($model->uploadFiles) ? count($model->uploadFiles) : 0), 'tasks');
                 if (is_array($model->uploadFiles)) {
                     foreach ($model->uploadFiles as $i => $file) {

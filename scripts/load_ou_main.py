@@ -11,6 +11,7 @@
 """
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -27,7 +28,7 @@ DB_HOST = os.environ.get("PGHOST", "localhost")
 DB_PORT = os.environ.get("PGPORT", "5432")
 DB_NAME = os.environ.get("PGDATABASE", "ias_vniic")
 DB_USER = os.environ.get("PGUSER", "postgres")
-DB_PASSWORD = os.environ.get("PGPASSWORD", "12345")
+DB_PASSWORD = os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
 SCHEMA = "tech_accounting"
 ORG_EQUIPMENT_TYPES = frozenset({"Принтер", "МФУ", "Сканер"})
 # Хост комплекта АРМ (к нему относится столбец «Другая техника»).
@@ -853,12 +854,20 @@ def main():
         print("Укажите путь переменной OU_MAIN_EXCEL или поместите «Основной Учет.xlsx» в корень проекта.")
         raise SystemExit(1)
 
+    db_password = DB_PASSWORD or os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
+    if not db_password:
+        print(
+            "Ошибка: задайте пароль БД в переменной окружения PGPASSWORD или DB_PASSWORD.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
     conn = psycopg2.connect(
         host=DB_HOST,
         port=DB_PORT,
         dbname=DB_NAME,
         user=DB_USER,
-        password=DB_PASSWORD,
+        password=db_password,
     )
     conn.autocommit = False
     cur = conn.cursor()

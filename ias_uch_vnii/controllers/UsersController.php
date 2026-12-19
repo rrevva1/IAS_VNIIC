@@ -477,8 +477,8 @@ class UsersController extends Controller
     {
         $user = $this->findModel($id);
         
-        /** Устанавливаем новый пароль (в продакшене лучше сделать случайным) */
-        $newPassword = 'password123';
+        /** Генерируем криптостойкий случайный пароль, соответствующий требованиям сложности */
+        $newPassword = self::generateStrongPassword(14);
         $user->setPassword($newPassword);
         
         if ($user->save(false)) {
@@ -489,6 +489,43 @@ class UsersController extends Controller
         }
         
         return $this->redirect(['view', 'id' => $id]);
+    }
+
+    /**
+     * Генерирует криптостойкий случайный пароль, гарантированно проходящий
+     * проверку Users::validatePasswordStrength() (строчные, прописные, цифры, спецсимволы, длина >= 12).
+     */
+    public static function generateStrongPassword(int $length = 14): string
+    {
+        $length = max($length, 12);
+
+        $lower = 'abcdefghijkmnopqrstuvwxyz';
+        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        $digits = '23456789';
+        $special = '!@#$%^*()-_=+';
+        $all = $lower . $upper . $digits . $special;
+
+        $chars = [
+            $lower[random_int(0, strlen($lower) - 1)],
+            $upper[random_int(0, strlen($upper) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+            $special[random_int(0, strlen($special) - 1)],
+        ];
+
+        $allMax = strlen($all) - 1;
+        for ($i = count($chars); $i < $length; $i++) {
+            $chars[] = $all[random_int(0, $allMax)];
+        }
+
+        // Криптостойкое перемешивание Фишера — Йетса
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            $tmp = $chars[$i];
+            $chars[$i] = $chars[$j];
+            $chars[$j] = $tmp;
+        }
+
+        return implode('', $chars);
     }
 
     /**

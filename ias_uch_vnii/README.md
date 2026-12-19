@@ -41,7 +41,7 @@ cp -r node_modules/ag-grid-community web/ag-grid-community
 
 # 3. Настройка базы данных
 # Вариант 1 (рекомендуется): из корня TZ восстановить БД из дампа (имя БД ias_vniic — один конфиг на всех ОС):
-#   macOS/Linux: PGPASSWORD=12345 ./scripts/create_and_restore_ias_vniic.sh
+#   macOS/Linux: PGPASSWORD=<ваш_пароль> ./scripts/create_and_restore_ias_vniic.sh
 #   Windows: создать БД ias_vniic, затем psql -d ias_vniic -f db\IAS_VNIIC_dump.sql
 # Вариант 2 вручную — пустая схема из DDL:
 #   psql -U postgres -d postgres -c "CREATE DATABASE ias_vniic WITH ENCODING 'UTF8' TEMPLATE template0;"

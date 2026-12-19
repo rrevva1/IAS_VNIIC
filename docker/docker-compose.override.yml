@@ -13,4 +13,5 @@ services:
       DB_PORT: "${LOCAL_DB_PORT:-5433}"
       DB_NAME: ${LOCAL_DB_NAME:-ias_vniic}
       DB_USER: ${LOCAL_DB_USER:-postgres}
-      DB_PASSWORD: ${LOCAL_DB_PASSWORD:-12345}
+      DB_PASSWORD: ${LOCAL_DB_PASSWORD:?Set LOCAL_DB_PASSWORD in docker/.env}
+      # COOKIE_VALIDATION_KEY наследуется из docker-compose.yml (при объединении map environment)

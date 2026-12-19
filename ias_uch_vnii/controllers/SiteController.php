@@ -107,22 +107,16 @@ class SiteController extends Controller
         }
 
         $model = new LoginForm();
-        
-        /** Отладка: логируем данные POST запроса */
-        Yii::debug('POST data: ' . print_r(Yii::$app->request->post(), true));
-        
+
         if ($model->load(Yii::$app->request->post())) {
-            Yii::debug('Model loaded. Email: ' . $model->email . ', RememberMe: ' . $model->rememberMe);
-            Yii::debug('Model attributes: ' . print_r($model->attributes, true));
-            
+            Yii::debug('Login attempt for: ' . (string) $model->email);
+
             if ($model->login()) {
                 Yii::debug('Login successful');
                 return $this->redirect($this->resolveHomeUrl());
             } else {
                 Yii::debug('Login failed. Errors: ' . print_r($model->errors, true));
             }
-        } else {
-            Yii::debug('Model load failed');
         }
     
         $model->password = '';

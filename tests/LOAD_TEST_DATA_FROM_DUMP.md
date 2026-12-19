@@ -18,7 +18,7 @@ psql -U postgres -d ias_vniic -f tests/seed_audit_and_software_licenses.sql
 Windows (с паролем):
 
 ```cmd
-set PGPASSWORD=12345
+set PGPASSWORD=<ваш_пароль>
 psql -U postgres -h localhost -d ias_vniic -f tests/seed_audit_and_software_licenses.sql
 ```
 

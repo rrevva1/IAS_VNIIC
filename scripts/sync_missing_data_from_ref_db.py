@@ -14,7 +14,7 @@ CONN = dict(
     host=os.environ.get("DB_HOST", "localhost"),
     port=int(os.environ.get("DB_PORT", "5432")),
     user=os.environ.get("DB_USER", "postgres"),
-    password=os.environ.get("DB_PASSWORD", "12345"),
+    password=os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD"),
 )
 
 TARGET_DB = os.environ.get("DB_NAME", "ias_vniic")
@@ -198,6 +198,15 @@ def fix_sequences(conn) -> None:
 
 
 def main() -> int:
+    if not CONN["password"]:
+        CONN["password"] = os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
+    if not CONN["password"]:
+        print(
+            "Ошибка: задайте пароль БД в переменной окружения PGPASSWORD или DB_PASSWORD.",
+            file=sys.stderr,
+        )
+        return 1
+
     target = psycopg2.connect(dbname=TARGET_DB, **CONN)
     ref = psycopg2.connect(dbname=REF_DB, **CONN)
     try:

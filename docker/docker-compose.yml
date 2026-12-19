@@ -8,14 +8,14 @@ services:
     image: postgres:15
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-12345}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/.env}
       POSTGRES_DB: ${POSTGRES_DB:-ias_vniic}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init:/docker-entrypoint-initdb.d:ro
-      - ../db/ias_vniic_mac_15_02_26.sql:/docker-entrypoint-initdb.d/dump.sql.skip:ro
+      - ${DB_INIT_DUMP:-../db/_dump_schema.sql}:/docker-entrypoint-initdb.d/dump.sql.skip:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-ias_vniic}"]
       interval: 5s
@@ -29,7 +29,8 @@ services:
       DB_PORT: "5432"
       DB_NAME: ${POSTGRES_DB:-ias_vniic}
       DB_USER: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD:-12345}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in docker/.env}
+      COOKIE_VALIDATION_KEY: ${COOKIE_VALIDATION_KEY:?Set COOKIE_VALIDATION_KEY in docker/.env}
     volumes:
       - composer_cache:/root/.composer/cache
       - ../ias_uch_vnii:/app:delegated

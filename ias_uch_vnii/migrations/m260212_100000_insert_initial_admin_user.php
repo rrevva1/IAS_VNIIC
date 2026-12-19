@@ -7,9 +7,9 @@ use yii\db\Migration;
  * Для БД IAS_VNIIC, схема tech_accounting.
  *
  * Логин: admin
- * Пароль: admin123
+ * Пароль: из переменной окружения INITIAL_ADMIN_PASSWORD или генерируется случайно.
  *
- * После первого входа рекомендуется сменить пароль.
+ * После первого входа необходимо сменить пароль.
  */
 class m260212_100000_insert_initial_admin_user extends Migration
 {
@@ -24,7 +24,13 @@ class m260212_100000_insert_initial_admin_user extends Migration
             return true;
         }
 
-        $passwordHash = \Yii::$app->security->generatePasswordHash('admin123');
+        $envPassword = getenv('INITIAL_ADMIN_PASSWORD');
+        $isGenerated = ($envPassword === false || $envPassword === '');
+        $initialPassword = $isGenerated
+            ? \Yii::$app->security->generateRandomString(16)
+            : (string) $envPassword;
+
+        $passwordHash = \Yii::$app->security->generatePasswordHash($initialPassword);
 
         $this->insert('{{%users}}', [
             'username' => 'admin',
@@ -43,6 +49,9 @@ class m260212_100000_insert_initial_admin_user extends Migration
 
         if (!$roleId) {
             echo "Роль admin не найдена. Назначите роль пользователю вручную.\n";
+            if ($isGenerated) {
+                echo "Создан пользователь admin (сгенерированный пароль: {$initialPassword}). Немедленно смените пароль после входа.\n";
+            }
             return true;
         }
 
@@ -53,7 +62,11 @@ class m260212_100000_insert_initial_admin_user extends Migration
             'assigned_at' => date('Y-m-d H:i:s'),
         ]);
 
-        echo "Создан пользователь admin (пароль: admin123). Смените пароль после входа.\n";
+        if ($isGenerated) {
+            echo "Создан пользователь admin (сгенерированный пароль: {$initialPassword}). Немедленно смените пароль после входа.\n";
+        } else {
+            echo "Создан пользователь admin (пароль задан через INITIAL_ADMIN_PASSWORD). Смените пароль после входа.\n";
+        }
         return true;
     }
 

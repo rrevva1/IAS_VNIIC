@@ -5,6 +5,7 @@
 """
 import os
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -23,7 +24,7 @@ DB_HOST = os.environ.get("PGHOST", "localhost")
 DB_PORT = os.environ.get("PGPORT", "5432")
 DB_NAME = os.environ.get("PGDATABASE", "ias_vniic")
 DB_USER = os.environ.get("PGUSER", "postgres")
-DB_PASSWORD = os.environ.get("PGPASSWORD", "12345")
+DB_PASSWORD = os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
 ROWS_TO_LOAD = 20
 SCHEMA = "tech_accounting"
 
@@ -146,12 +147,20 @@ def main():
     idx_av = get_col_index(headers, ["Антивирус"])
     idx_other = get_col_index(headers, ["Другая техника"])
 
+    db_password = DB_PASSWORD or os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
+    if not db_password:
+        print(
+            "Ошибка: задайте пароль БД в переменной окружения PGPASSWORD или DB_PASSWORD.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
     conn = psycopg2.connect(
         host=DB_HOST,
         port=DB_PORT,
         dbname=DB_NAME,
         user=DB_USER,
-        password=DB_PASSWORD,
+        password=db_password,
     )
     conn.autocommit = False
     cur = conn.cursor()

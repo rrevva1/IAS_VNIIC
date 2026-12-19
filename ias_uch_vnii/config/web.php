@@ -3,6 +3,24 @@
 $params = require __DIR__ . '/params.php';
 $db = require __DIR__ . '/db.php';
 
+$secretsFile = __DIR__ . '/secrets-local.php';
+$secrets = is_file($secretsFile) ? require $secretsFile : [];
+$cookieValidationKeyEnv = getenv('COOKIE_VALIDATION_KEY');
+$cookieValidationKey = ($cookieValidationKeyEnv !== false && $cookieValidationKeyEnv !== '')
+    ? (string) $cookieValidationKeyEnv
+    : (is_array($secrets) && isset($secrets['cookieValidationKey']) ? (string) $secrets['cookieValidationKey'] : '');
+
+$isTestEnv = defined('YII_ENV_TEST') && YII_ENV_TEST;
+if ($cookieValidationKey === '' && !$isTestEnv) {
+    throw new \RuntimeException(
+        'Не задан секретный ключ подписи cookie (COOKIE_VALIDATION_KEY). '
+        . 'Установите переменную окружения COOKIE_VALIDATION_KEY или скопируйте '
+        . 'config/secrets-local.example.php в config/secrets-local.php и укажите cookieValidationKey.'
+    );
+}
+
+$isDebug = defined('YII_DEBUG') && YII_DEBUG;
+
 $config = [
     'id' => 'basic',
     'name' => 'ИАС УТС ФГУП "ВНИИ "Центр"',
@@ -24,8 +42,8 @@ $config = [
     ],
     'components' => [
         'request' => [
-            // !!! вставьте секретный ключ ниже (если он пустой) - это требуется для валидации cookie
-            'cookieValidationKey' => 'REDACTED_COOKIE_VALIDATION_KEY',
+            // Секретный ключ подписи cookie загружается из COOKIE_VALIDATION_KEY или config/secrets-local.php
+            'cookieValidationKey' => $cookieValidationKey,
         ],
         // Разные имена cookie сессии по порту: на 8080 и 8081 — отдельные сессии (две учётки в браузере).
         'session' => [
@@ -54,11 +72,32 @@ $config = [
             'useFileTransport' => true,
         ],
         'log' => [
-            'traceLevel' => YII_DEBUG ? 3 : 0,
+            'traceLevel' => $isDebug ? 3 : 0,
             'targets' => [
                 [
                     'class' => 'yii\log\FileTarget',
                     'levels' => ['error', 'warning'],
+                    'logVars' => $isDebug ? ['_GET', '_POST', '_FILES', '_SERVER'] : ['_GET'],
+                    'maskVars' => [
+                        '_POST.LoginForm.password',
+                        '_POST.Users.password_plain',
+                        '_POST.Users.password_confirm',
+                        '_POST.password',
+                        '_POST.password_plain',
+                        '_POST.password_confirm',
+                        '_POST._csrf',
+                        '_POST.printer_password',
+                        '_SERVER.DB_PASSWORD',
+                        '_SERVER.PGPASSWORD',
+                        '_SERVER.POSTGRES_PASSWORD',
+                        '_SERVER.LOCAL_DB_PASSWORD',
+                        '_SERVER.COOKIE_VALIDATION_KEY',
+                        '_SERVER.HTTP_AUTHORIZATION',
+                        '_SERVER.PHP_AUTH_PW',
+                        '_SERVER.HTTP_COOKIE',
+                        '_COOKIE',
+                        '_SESSION',
+                    ],
                 ],
             ],
         ],
@@ -94,7 +133,7 @@ $config = [
     'params' => $params,
 ];
 
-if (YII_ENV_DEV) {
+if (defined('YII_ENV_DEV') && YII_ENV_DEV) {
     // HTTPS dev-proxy (scripts/https-proxy.php) передаёт X-Forwarded-Proto с 127.0.0.1.
     $config['components']['request']['trustedHosts'] = [
         '127.0.0.1',
@@ -109,7 +148,7 @@ if (YII_ENV_DEV) {
         $config['bootstrap'][] = 'debug';
         $config['modules']['debug'] = [
             'class' => 'yii\debug\Module',
-            'allowedIPs' => ['127.0.0.1', '::1', '192.168.*.*', '10.*.*.*'],
+            'allowedIPs' => ['127.0.0.1', '::1'],
             'checkAccessCallback' => static function ($action) {
                 $controller = Yii::$app->controller;
                 if ($controller !== null && $controller->id === 'site') {

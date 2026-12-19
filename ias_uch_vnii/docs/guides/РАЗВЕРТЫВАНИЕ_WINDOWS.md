@@ -32,7 +32,7 @@ npm -v
 Имя БД в нижнем регистре — одинаково на Mac и Windows, в `config/db.php` везде `dbname=ias_vniic`. Восстановление из дампа. Из корня репозитория TZ в cmd/PowerShell:
 
 ```cmd
-set PGPASSWORD=12345
+set PGPASSWORD=<ваш_пароль>
 psql -h localhost -U postgres -d postgres -c "CREATE DATABASE ias_vniic WITH ENCODING 'UTF8' TEMPLATE template0;"
 psql -h localhost -U postgres -d ias_vniic -f "db\IAS_VNIIC_dump.sql"
 ```
@@ -42,7 +42,7 @@ psql -h localhost -U postgres -d ias_vniic -f "db\IAS_VNIIC_dump.sql"
 **Создание ias_vniic из DDL-схемы (без дампа):**
 
 ```cmd
-set PGPASSWORD=12345
+set PGPASSWORD=<ваш_пароль>
 psql -h localhost -U postgres -d postgres -c "CREATE DATABASE ias_vniic WITH ENCODING 'UTF8' TEMPLATE template0;"
 psql -h localhost -U postgres -d ias_vniic -f "scripts\create_ias_vniic.sql"
 ```
@@ -55,7 +55,7 @@ psql -h localhost -U postgres -d ias_vniic -f "scripts\create_ias_vniic.sql"
 
 - `dsn`: `pgsql:host=localhost;dbname=ias_vniic`
 - `username`: `postgres`
-- `password`: `12345`
+- `password`: `<ваш_пароль>` (задаётся через переменную окружения `DB_PASSWORD` или локальный конфиг)
 - при открытии соединения устанавливается `search_path=tech_accounting`
 
 При других учётных данных или другом хосте измените эти значения в `config/db.php`.

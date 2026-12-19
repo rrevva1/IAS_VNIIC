@@ -30,3 +30,45 @@ ias_uch_vnii/web/assets/
 # Материалы ВКР (локальный каталог вне репозитория)
 vkr/
 Учебные материалы МАГА/
+
+# Переменные окружения и секреты
+.env
+.env.*
+!.env.example
+!docker/.env.example
+!**/.env.example
+
+# Локальные PHP-конфиги с секретами
+ias_uch_vnii/config/*-local.php
+!ias_uch_vnii/config/*-local.example.php
+
+# Дампы и резервные копии БД с реальными данными
+db/*.backup
+db/*.dump
+db/tech*.sql
+db/ias_vniic*.sql
+db/IAS_VNIIC*.sql
+db/ias_uch_*.sql
+db/ias_vnii_*.sql
+db/dump-*.sql
+db/_dump_data.sql
+docker/init/*.sql.skip
+*.sql.gz
+*.sqlite3
+!db/_dump_schema.sql
+!db/patch_*.sql
+!db/patches/*.sql
+
+# Рабочие Excel-файлы (реальный учёт, ПДн и учётные данные)
+*.xlsx
+*.xls
+
+# Приватные ключи и сертификаты
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+*.cer
+*.jks
+

@@ -20,12 +20,20 @@ if not Path(path).exists():
     print(f"Файл не найден: {path}")
     raise SystemExit(1)
 
+db_password = os.environ.get("PGPASSWORD") or os.environ.get("DB_PASSWORD")
+if not db_password:
+    print(
+        "Ошибка: задайте пароль БД в переменной окружения PGPASSWORD или DB_PASSWORD.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+
 conn = psycopg2.connect(
     host=os.environ.get("PGHOST", "localhost"),
     port=os.environ.get("PGPORT", "5432"),
     dbname=os.environ.get("PGDATABASE", "ias_vniic"),
     user=os.environ.get("PGUSER", "postgres"),
-    password=os.environ.get("PGPASSWORD", "12345"),
+    password=db_password,
 )
 conn.autocommit = False
 cur = conn.cursor()

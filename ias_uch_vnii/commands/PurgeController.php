@@ -46,7 +46,7 @@ class PurgeController extends Controller
         $db = Yii::$app->db;
         $adminId = $this->resolveAdminUserId();
         if ($adminId === null) {
-            $this->stdout("Администратор не найден. Создаём учётную запись admin / admin123...\n", Console::FG_YELLOW);
+            $this->stdout("Администратор не найден. Создаём учётную запись admin...\n", Console::FG_YELLOW);
             $adminId = $this->createInitialAdmin();
             if ($adminId === null) {
                 $this->stderr("Не удалось создать администратора. Проверьте наличие роли admin в таблице roles.\n", Console::FG_RED);
@@ -130,7 +130,13 @@ class PurgeController extends Controller
     private function createInitialAdmin(): ?int
     {
         $db = Yii::$app->db;
-        $passwordHash = Yii::$app->security->generatePasswordHash('admin123');
+        $envPassword = getenv('INITIAL_ADMIN_PASSWORD');
+        $isGenerated = ($envPassword === false || $envPassword === '');
+        $initialPassword = $isGenerated
+            ? Yii::$app->security->generateRandomString(16)
+            : (string) $envPassword;
+
+        $passwordHash = Yii::$app->security->generatePasswordHash($initialPassword);
         $db->createCommand()->insert('{{%users}}', [
             'username' => 'admin',
             'full_name' => 'Администратор',
@@ -144,6 +150,13 @@ class PurgeController extends Controller
         $adminId = (int) $db->getLastInsertID('users_id_seq');
         $this->adminUsername = 'admin';
         $this->ensureAdminRole($adminId);
+
+        if ($isGenerated) {
+            $this->stdout("Создан администратор admin. Сгенерированный пароль: {$initialPassword}\n", Console::FG_YELLOW);
+            $this->stdout("Немедленно смените пароль после первого входа.\n", Console::FG_YELLOW);
+        } else {
+            $this->stdout("Создан администратор admin (пароль задан через INITIAL_ADMIN_PASSWORD).\n", Console::FG_YELLOW);
+        }
 
         return $adminId;
     }
