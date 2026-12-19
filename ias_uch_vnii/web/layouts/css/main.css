@@ -141,7 +141,7 @@ body.app-body .ag-theme-quartz .ag-root-wrapper .ag-cell a {
 
 .sidebar-brand__subtitle {
     font-size: var(--ias-font-caption, 0.6875rem);
-    color: #94a3b8;
+    color: #cbd5e1;
     line-height: 1.35;
 }
 
@@ -226,13 +226,19 @@ body.app-body .ag-theme-quartz .ag-root-wrapper .ag-cell a {
     padding: 0.35rem 0 0.5rem;
 }
 
+.sidebar-nav__section-item {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
 .sidebar-nav__section {
     padding: 0.65rem 0.65rem 0.25rem;
     font-size: var(--ias-font-caption, 0.6875rem);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: #64748b;
+    color: #a8b8cc;
 }
 
 .sidebar.expanded .sidebar-nav__section {
@@ -394,15 +400,6 @@ body.app-body .ag-theme-quartz .ag-root-wrapper .ag-cell a {
 }
 
 #footer {
-    display: none !important;
-}
-
-/* Не скрывать модалки Bootstrap и backdrop (часто переносятся в body) */
-body > div:not(.main-content):not(.sidebar):not(#footer):not(.modal):not(.modal-backdrop) {
-    display: none !important;
-}
-
-[style*="position: fixed"][style*="right:"] {
     display: none !important;
 }
 

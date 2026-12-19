@@ -90,13 +90,17 @@ class DeliveryController extends Controller
         Yii::$app->response->format = Response::FORMAT_JSON;
         $searchModel = new DeliverySearch();
         $provider = $searchModel->search(Yii::$app->request->queryParams);
+        $models = $provider->getModels();
+        $deliveryIds = array_map(static fn(EquipmentDelivery $m): int => (int) $m->id, $models);
+        $statsById = DeliverySearch::getDeliveryStatsBatch($deliveryIds);
         $data = [];
 
-        foreach ($provider->getModels() as $model) {
+        foreach ($models as $model) {
             /** @var EquipmentDelivery $model */
-            $stats = DeliverySearch::getDeliveryStats((int) $model->id);
+            $deliveryId = (int) $model->id;
+            $stats = $statsById[$deliveryId] ?? ['units_total' => 0, 'without_inventory' => 0, 'without_serial' => 0];
             $data[] = [
-                'id' => (int) $model->id,
+                'id' => $deliveryId,
                 'name' => $model->name,
                 'supplier' => $model->supplier ?? '',
                 'delivery_date' => $this->formatDeliveryDateForGrid($model->delivery_date),
@@ -187,6 +191,7 @@ class DeliveryController extends Controller
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
         $model = $this->findModel((int) $id);
+        $model->scenario = EquipmentDelivery::SCENARIO_HEADER;
         if (!$model->load(Yii::$app->request->post()) || !$model->save()) {
             return [
                 'success' => false,
@@ -258,7 +263,7 @@ class DeliveryController extends Controller
     public function actionBulkSerials($id)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
-        $this->findModel((int) $id);
+        $delivery = $this->findModel((int) $id);
         $lineId = (int) Yii::$app->request->post('line_id', 0);
         $text = (string) Yii::$app->request->post('text', '');
         $mode = (string) Yii::$app->request->post('mode', 'seq');
@@ -267,7 +272,12 @@ class DeliveryController extends Controller
             return ['success' => false, 'message' => 'Укажите строку поставки.'];
         }
 
-        return $this->deliveryService->applyBulkSerials($lineId, $text, $mode);
+        $line = EquipmentDeliveryLine::findOne(['id' => $lineId, 'delivery_id' => (int) $delivery->id]);
+        if ($line === null) {
+            return ['success' => false, 'message' => 'Строка не принадлежит указанной поставке.'];
+        }
+
+        return $this->deliveryService->applyBulkSerials($lineId, $text, $mode, (int) $delivery->id);
     }
 
     public function actionBulkInventory($id)
@@ -330,28 +340,54 @@ class DeliveryController extends Controller
         $delivery = $this->findModel((int) $id);
         $rows = $this->deliveryService->getUnitsGridRows((int) $delivery->id);
 
-        $lines = ['seq;equipment_type;name;serial_number;inventory_number'];
+        $fp = fopen('php://temp', 'r+b');
+        if ($fp === false) {
+            throw new \RuntimeException('Не удалось сформировать CSV-файл.');
+        }
+
+        fwrite($fp, "\xEF\xBB\xBF");
+        fputcsv($fp, ['seq', 'equipment_type', 'name', 'serial_number', 'inventory_number'], ';');
+
         $seq = 0;
         foreach ($rows as $row) {
             $seq++;
-            $lines[] = implode(';', [
-                $seq,
-                $row['line_type'],
-                str_replace(';', ',', $row['line_name']),
-                $row['serial_number'],
-                $row['inventory_number'],
-            ]);
+            fputcsv($fp, [
+                (string) $seq,
+                $this->neutralizeCsvCell($row['line_type'] ?? ''),
+                $this->neutralizeCsvCell($row['line_name'] ?? ''),
+                $this->neutralizeCsvCell($row['serial_number'] ?? ''),
+                $this->neutralizeCsvCell($row['inventory_number'] ?? ''),
+            ], ';');
         }
 
-        $content = "\xEF\xBB\xBF" . implode("\n", $lines) . "\n";
+        rewind($fp);
+        $content = (string) stream_get_contents($fp);
+        fclose($fp);
+
         Yii::$app->response->format = Response::FORMAT_RAW;
         Yii::$app->response->headers->set('Content-Type', 'text/csv; charset=UTF-8');
+        Yii::$app->response->headers->set('X-Content-Type-Options', 'nosniff');
         Yii::$app->response->headers->set(
             'Content-Disposition',
-            'attachment; filename="delivery_' . $delivery->id . '_units.csv"'
+            'attachment; filename="delivery_' . (int) $delivery->id . '_units.csv"'
         );
 
         return $content;
+    }
+
+    /**
+     * Нейтрализация формул Excel/CSV (=, +, -, @).
+     *
+     * @param mixed $value
+     */
+    private function neutralizeCsvCell($value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && preg_match('/^[\t\r ]*[=+\-@]/u', $str)) {
+            return "'" . $str;
+        }
+
+        return $str;
     }
 
     /**

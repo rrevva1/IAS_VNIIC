@@ -88,6 +88,94 @@
         return [];
     }
 
+    var DEFAULT_STATUS_LABELS = {
+        queue: 'Очередь',
+        assigned: 'Назначена',
+        in_progress: 'В работе',
+        pending_review: 'Выполнена',
+        done: 'Закрыта',
+        cancelled: 'Отменена',
+    };
+
+    function getStatusLabels() {
+        var board = getBoard();
+        if (!board) {
+            return DEFAULT_STATUS_LABELS;
+        }
+        var raw = board.getAttribute('data-status-labels');
+        if (!raw) {
+            return DEFAULT_STATUS_LABELS;
+        }
+        try {
+            var parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                return Object.assign({}, DEFAULT_STATUS_LABELS, parsed);
+            }
+        } catch (err) {
+            /* fallback */
+        }
+        return DEFAULT_STATUS_LABELS;
+    }
+
+    function syncCardStatusSelect(card, currentCode, allowedList) {
+        if (!card) {
+            return;
+        }
+        var code = currentCode || card.getAttribute('data-status-code') || '';
+        var allowed = normalizeAllowedList(allowedList).filter(function(item) {
+            return item && item !== code;
+        });
+        var existingWrap = card.querySelector('.work-task-card__status-control');
+
+        if (allowed.length === 0) {
+            if (existingWrap) {
+                existingWrap.remove();
+            }
+            return;
+        }
+
+        var labels = getStatusLabels();
+        var wrap = existingWrap;
+        var select;
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.className = 'work-task-card__status-control';
+            select = document.createElement('select');
+            select.className = 'form-select form-select-sm work-task-card__status-select';
+            select.setAttribute('aria-label', 'Изменить статус задачи');
+            select.setAttribute('data-task-status-select', '');
+            wrap.appendChild(select);
+            card.appendChild(wrap);
+        } else {
+            select = wrap.querySelector('.work-task-card__status-select');
+            if (!select) {
+                select = document.createElement('select');
+                select.className = 'form-select form-select-sm work-task-card__status-select';
+                select.setAttribute('aria-label', 'Изменить статус задачи');
+                select.setAttribute('data-task-status-select', '');
+                wrap.appendChild(select);
+            }
+        }
+
+        select.disabled = false;
+        while (select.firstChild) {
+            select.removeChild(select.firstChild);
+        }
+
+        var currentOpt = document.createElement('option');
+        currentOpt.value = code;
+        currentOpt.textContent = labels[code] || code;
+        currentOpt.selected = true;
+        select.appendChild(currentOpt);
+
+        allowed.forEach(function(targetCode) {
+            var opt = document.createElement('option');
+            opt.value = targetCode;
+            opt.textContent = '→ ' + (labels[targetCode] || targetCode);
+            select.appendChild(opt);
+        });
+    }
+
     function setCardAllowed(card, list) {
         var allowed = normalizeAllowedList(list);
         card.setAttribute('data-allowed', allowed.join(','));
@@ -98,6 +186,7 @@
             card.removeAttribute('draggable');
             card.classList.add('work-task-card--locked');
         }
+        syncCardStatusSelect(card, card.getAttribute('data-status-code'), allowed);
     }
 
     function getColumnZone(statusCode) {
@@ -335,9 +424,156 @@
         return code === 'done' || code === 'cancelled';
     }
 
+    function performCardTransition(cardRef, targetCode, sourceCol, options) {
+        options = options || {};
+        var currentCode = cardRef.getAttribute('data-status-code');
+        if (!targetCode || targetCode === currentCode) {
+            return;
+        }
+
+        var allowed = parseAllowed(cardRef);
+        if (allowed.indexOf(targetCode) < 0) {
+            showToast('Нельзя перевести задачу в этот статус', true);
+            if (options.selectEl) {
+                options.selectEl.value = currentCode || '';
+            }
+            return;
+        }
+
+        var url = cardRef.getAttribute('data-transition-url');
+        resetCardDragStyles(cardRef);
+        cardRef.classList.add('is-saving');
+        if (options.selectEl) {
+            options.selectEl.disabled = true;
+        }
+
+        if (!url) {
+            showToast('Не найден адрес для смены статуса', true);
+            resetCardDragStyles(cardRef);
+            if (options.selectEl) {
+                options.selectEl.value = currentCode || '';
+                options.selectEl.disabled = false;
+            }
+            return;
+        }
+
+        window.workTasksRealtimePollPaused = true;
+        postForm(url, { status_code: targetCode })
+            .then(function(res) {
+                if (!res.success) {
+                    if (sourceCol) {
+                        var srcZone = sourceCol.querySelector('[data-drop-zone]');
+                        if (srcZone) {
+                            srcZone.appendChild(cardRef);
+                        }
+                    }
+                    if (options.selectEl) {
+                        options.selectEl.value = currentCode || '';
+                        options.selectEl.disabled = false;
+                    }
+                    showToast(res.message || 'Ошибка', true);
+                    return;
+                }
+
+                var newCode = res.status_code || targetCode;
+                cardRef.setAttribute('data-status-code', newCode);
+                setCardAllowed(cardRef, res.allowed_transitions || []);
+
+                if (finalizeCardOnActiveBoard(cardRef, newCode)) {
+                    showToast((res.message || 'Статус обновлён') + '. Задача закрыта — см. вкладку «Закрытые».', false);
+                    if (window.IasRealtimeSync && typeof window.IasRealtimeSync.refreshWorkTasksPoll === 'function') {
+                        window.IasRealtimeSync.refreshWorkTasksPoll();
+                    }
+                    return;
+                }
+
+                var targetColumn = placeCardInColumn(cardRef, newCode);
+                updateCardTimeInStatus(cardRef, res);
+                try {
+                    updateColumnCounts();
+                } catch (countError) {
+                    console.error('work-tasks-board: updateColumnCounts failed', countError);
+                }
+
+                if (targetColumn) {
+                    targetColumn.classList.add('is-drop-flash');
+                    setTimeout(function() {
+                        targetColumn.classList.remove('is-drop-flash');
+                    }, 1200);
+                    targetColumn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+
+                if (options.restoreFocus) {
+                    var nextSelect = cardRef.querySelector('.work-task-card__status-select');
+                    if (nextSelect && !nextSelect.disabled) {
+                        nextSelect.focus();
+                    } else {
+                        var link = cardRef.querySelector('.work-task-card__link');
+                        if (link) {
+                            link.focus();
+                        }
+                    }
+                }
+
+                showToast(res.message || 'Статус обновлён', false);
+
+                if (window.IasRealtimeSync && typeof window.IasRealtimeSync.refreshWorkTasksPoll === 'function') {
+                    window.IasRealtimeSync.refreshWorkTasksPoll();
+                }
+            })
+            .catch(function(err) {
+                if (sourceCol) {
+                    var revertZone = sourceCol.querySelector('[data-drop-zone]');
+                    if (revertZone) {
+                        revertZone.appendChild(cardRef);
+                    }
+                }
+                if (options.selectEl) {
+                    options.selectEl.value = currentCode || '';
+                    options.selectEl.disabled = false;
+                }
+                showToast((err && err.message) ? err.message : 'Ошибка сети', true);
+            })
+            .finally(function() {
+                window.workTasksRealtimePollPaused = false;
+                resetCardDragStyles(cardRef);
+            });
+    }
+
+    boardHost.addEventListener('click', function(e) {
+        if (e.target.closest('.work-task-card__status-control, .work-task-card__status-select')) {
+            e.stopPropagation();
+        }
+    });
+
+    boardHost.addEventListener('change', function(e) {
+        var select = e.target.closest('.work-task-card__status-select');
+        if (!select) {
+            return;
+        }
+        var board = getBoard();
+        if (!board || !board.contains(select)) {
+            return;
+        }
+        var card = select.closest('.work-task-card--kanban');
+        if (!card) {
+            return;
+        }
+        var targetCode = select.value;
+        var sourceCol = card.closest('.work-kanban__column');
+        performCardTransition(card, targetCode, sourceCol, {
+            selectEl: select,
+            restoreFocus: true,
+        });
+    });
+
     boardHost.addEventListener('dragstart', function(e) {
         var board = getBoard();
         if (!board || !board.contains(e.target)) {
+            return;
+        }
+        if (e.target.closest('.work-task-card__status-control, .work-task-card__status-select')) {
+            e.preventDefault();
             return;
         }
         var card = e.target.closest('.work-task-card--kanban');
@@ -435,86 +671,9 @@
             return;
         }
 
-        var allowed = parseAllowed(cardRef);
-        if (allowed.indexOf(targetCode) < 0) {
-            showToast('Нельзя перевести задачу в этот статус', true);
-            clearDragState();
-            return;
-        }
-
-        var url = cardRef.getAttribute('data-transition-url');
-        resetCardDragStyles(cardRef);
-        cardRef.classList.add('is-saving');
         dragState = null;
         clearDropHighlights();
-
-        if (!url) {
-            showToast('Не найден адрес для смены статуса', true);
-            clearDragState();
-            return;
-        }
-
-        window.workTasksRealtimePollPaused = true;
-        postForm(url, { status_code: targetCode })
-            .then(function(res) {
-                if (!res.success) {
-                    if (sourceCol) {
-                        var srcZone = sourceCol.querySelector('[data-drop-zone]');
-                        if (srcZone) {
-                            srcZone.appendChild(cardRef);
-                        }
-                    }
-                    showToast(res.message || 'Ошибка', true);
-                    return;
-                }
-
-                var newCode = res.status_code || targetCode;
-                cardRef.setAttribute('data-status-code', newCode);
-                setCardAllowed(cardRef, res.allowed_transitions || []);
-
-                if (finalizeCardOnActiveBoard(cardRef, newCode)) {
-                    showToast((res.message || 'Статус обновлён') + '. Задача закрыта — см. вкладку «Закрытые».', false);
-                    if (window.IasRealtimeSync && typeof window.IasRealtimeSync.refreshWorkTasksPoll === 'function') {
-                        window.IasRealtimeSync.refreshWorkTasksPoll();
-                    }
-                    return;
-                }
-
-                var targetColumn = placeCardInColumn(cardRef, newCode);
-                updateCardTimeInStatus(cardRef, res);
-                try {
-                    updateColumnCounts();
-                } catch (countError) {
-                    console.error('work-tasks-board: updateColumnCounts failed', countError);
-                }
-
-                if (targetColumn) {
-                    targetColumn.classList.add('is-drop-flash');
-                    setTimeout(function() {
-                        targetColumn.classList.remove('is-drop-flash');
-                    }, 1200);
-                    targetColumn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                }
-
-                showToast(res.message || 'Статус обновлён', false);
-
-                if (window.IasRealtimeSync && typeof window.IasRealtimeSync.refreshWorkTasksPoll === 'function') {
-                    window.IasRealtimeSync.refreshWorkTasksPoll();
-                }
-            })
-            .catch(function(err) {
-                if (sourceCol) {
-                    var revertZone = sourceCol.querySelector('[data-drop-zone]');
-                    if (revertZone) {
-                        revertZone.appendChild(cardRef);
-                    }
-                }
-                showToast((err && err.message) ? err.message : 'Ошибка сети', true);
-            })
-            .finally(function() {
-                window.workTasksRealtimePollPaused = false;
-                resetCardDragStyles(cardRef);
-            });
+        performCardTransition(cardRef, targetCode, sourceCol, {});
     });
 
     window.workTasksBoardRemoveCard = function(taskId) {
@@ -546,15 +705,7 @@
             return;
         }
         card.setAttribute('data-status-code', newCode);
-        var allowed = normalizeAllowedList(res.allowed_transitions || []);
-        card.setAttribute('data-allowed', allowed.join(','));
-        if (allowed.length > 0) {
-            card.setAttribute('draggable', 'true');
-            card.classList.remove('work-task-card--locked');
-        } else {
-            card.removeAttribute('draggable');
-            card.classList.add('work-task-card--locked');
-        }
+        setCardAllowed(card, res.allowed_transitions || []);
         if (finalizeCardOnActiveBoard(card, newCode)) {
             return;
         }

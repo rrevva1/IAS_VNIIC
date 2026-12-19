@@ -91,7 +91,7 @@ class EquipmentTypes
 
     public static function usesDictionary(): bool
     {
-        $schema = Yii::$app->db->getTableSchema('equipment', true);
+        $schema = Yii::$app->db->getTableSchema('equipment', false);
         return $schema !== null && isset($schema->columns['equipment_type_id']);
     }
 

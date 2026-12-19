@@ -38,7 +38,7 @@ class TasksSearch extends Tasks
     public function search($params)
     {
         $query = Tasks::find()
-            ->joinWith(['requester', 'executor', 'status'])
+            ->joinWith(['requester requester', 'executor executor', 'status'])
             ->with(['linkedWorkTask.executors', 'taskAttachments']);
         // Администратор и оператор видят все заявки; пользователь — только свои и где он исполнитель
         if (!Yii::$app->user->identity->isAdministrator() && !Yii::$app->user->identity->isOperator()) {
@@ -90,8 +90,8 @@ class TasksSearch extends Tasks
             'tasks.executor_id' => $this->executor_id,
         ]);
 
-        $query->andFilterWhere(['like', 'tasks.description', $this->description])
-            ->andFilterWhere(['like', 'tasks.comment', $this->comment])
+        $query->andFilterWhere(['ilike', 'tasks.description', $this->description])
+            ->andFilterWhere(['ilike', 'tasks.comment', $this->comment])
             ->andFilterWhere(['tasks.request_category' => $this->request_category]);
 
         if ($this->date_from) {
@@ -101,10 +101,10 @@ class TasksSearch extends Tasks
             $query->andWhere(['<=', 'tasks.created_at', $this->date_to . ' 23:59:59']);
         }
         if ($this->user_name) {
-            $query->andWhere(['like', 'requester.full_name', $this->user_name]);
+            $query->andWhere(['ilike', 'requester.full_name', $this->user_name]);
         }
         if ($this->executor_name) {
-            $query->andWhere(['like', 'executor.full_name', $this->executor_name]);
+            $query->andWhere(['ilike', 'executor.full_name', $this->executor_name]);
         }
 
         return $dataProvider;

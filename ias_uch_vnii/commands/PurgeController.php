@@ -28,17 +28,31 @@ class PurgeController extends Controller
         return ['f' => 'force'];
     }
 
+    public function beforeAction($action)
+    {
+        if (!defined('YII_ENV_DEV') || !YII_ENV_DEV) {
+            throw new \yii\console\Exception('Команда purge запрещена вне окружения dev (YII_ENV_DEV).');
+        }
+
+        return parent::beforeAction($action);
+    }
+
     /**
-     * Удаляет все данные, кроме учётной записи администратора и справочников/ролей для входа.
+     * Удаляет все операционные данные, кроме учётной записи администратора, журнала аудита и справочников.
      *
      * php yii purge/keep-admin --force=1
      */
     public function actionKeepAdmin(): int
     {
+        if (!defined('YII_ENV_DEV') || !YII_ENV_DEV) {
+            $this->stderr("Команда purge/keep-admin запрещена вне окружения dev (YII_ENV_DEV).\n", Console::FG_RED);
+            return ExitCode::UNAVAILABLE;
+        }
+
         if (!$this->force) {
             $this->stdout("ВНИМАНИЕ: будут удалены все пользователи (кроме администратора),\n", Console::FG_YELLOW);
-            $this->stdout("оборудование, заявки, аудит, карточки и прочие операционные данные.\n", Console::FG_YELLOW);
-            $this->stdout("Справочники (роли, статусы, типы техники и т.п.) сохраняются.\n\n");
+            $this->stdout("оборудование, заявки, карточки и прочие операционные данные.\n", Console::FG_YELLOW);
+            $this->stdout("Журнал аудита (audit_events) и справочники (роли, статусы, типы техники и т.п.) сохраняются.\n\n");
             $this->stdout("Для запуска:\n  php yii purge/keep-admin --force=1\n");
             return ExitCode::OK;
         }
@@ -56,9 +70,7 @@ class PurgeController extends Controller
 
         $transaction = $db->beginTransaction();
         try {
-            $this->disableAuditImmutableTrigger();
             $deleted = $this->purgeOperationalTables();
-            $this->enableAuditImmutableTrigger();
 
             $usersRemoved = $db->createCommand(
                 'DELETE FROM {{%user_roles}} WHERE user_id <> :id',
@@ -80,10 +92,6 @@ class PurgeController extends Controller
             return ExitCode::OK;
         } catch (\Throwable $e) {
             $transaction->rollBack();
-            try {
-                $this->enableAuditImmutableTrigger();
-            } catch (\Throwable $ignored) {
-            }
             $this->stderr('Ошибка: ' . $e->getMessage() . "\n", Console::FG_RED);
             return ExitCode::UNSPECIFIED_ERROR;
         }
@@ -234,43 +242,7 @@ class PurgeController extends Controller
             $db->createCommand($sql)->execute();
         }
 
-        if ($db->getTableSchema('audit_events', true) !== null) {
-            $count = (int) $db->createCommand('SELECT COUNT(*) FROM {{%audit_events}}')->queryScalar();
-            if ($count > 0) {
-                $result['audit_events'] = $count;
-                $db->createCommand('TRUNCATE TABLE {{%audit_events}} RESTART IDENTITY')->execute();
-            }
-        }
-
         return $result;
-    }
-
-    private function disableAuditImmutableTrigger(): void
-    {
-        if (Yii::$app->db->getTableSchema('audit_events', true) === null) {
-            return;
-        }
-        Yii::$app->db->createCommand(
-            'DROP TRIGGER IF EXISTS trg_audit_events_immutable ON audit_events'
-        )->execute();
-    }
-
-    private function enableAuditImmutableTrigger(): void
-    {
-        if (Yii::$app->db->getTableSchema('audit_events', true) === null) {
-            return;
-        }
-        $exists = Yii::$app->db->createCommand(
-            "SELECT 1 FROM pg_trigger WHERE tgname = 'trg_audit_events_immutable' LIMIT 1"
-        )->queryScalar();
-        if ($exists) {
-            return;
-        }
-        Yii::$app->db->createCommand(
-            'CREATE TRIGGER trg_audit_events_immutable
-             BEFORE UPDATE OR DELETE ON audit_events
-             FOR EACH ROW EXECUTE FUNCTION prevent_update_delete()'
-        )->execute();
     }
 
     private function resetSequences(): void
@@ -281,7 +253,6 @@ class PurgeController extends Controller
             'equipment',
             'tasks',
             'locations',
-            'audit_events',
             'desk_attachments',
             'part_char_values',
             'equip_history',

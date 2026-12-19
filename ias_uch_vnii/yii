@@ -8,8 +8,26 @@
  * @license https://www.yiiframework.com/license/
  */
 
-defined('YII_DEBUG') or define('YII_DEBUG', getenv('YII_DEBUG') ?: true);
-defined('YII_ENV') or define('YII_ENV', getenv('YII_ENV') ?: 'dev');
+require_once __DIR__ . '/config/local-env.php';
+
+$yiiEnvRaw = getenv('YII_ENV');
+$yiiEnv = ($yiiEnvRaw !== false && trim((string) $yiiEnvRaw) !== '')
+    ? strtolower(trim((string) $yiiEnvRaw))
+    : 'prod';
+if (!in_array($yiiEnv, ['prod', 'dev', 'test'], true)) {
+    $yiiEnv = 'prod';
+}
+
+$yiiDebugRaw = getenv('YII_DEBUG');
+$yiiDebug = $yiiDebugRaw !== false
+    ? in_array(strtolower(trim((string) $yiiDebugRaw)), ['1', 'true'], true)
+    : false;
+if ($yiiEnv === 'prod') {
+    $yiiDebug = false;
+}
+
+defined('YII_DEBUG') or define('YII_DEBUG', $yiiDebug);
+defined('YII_ENV') or define('YII_ENV', $yiiEnv);
 
 require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/vendor/yiisoft/yii2/Yii.php';

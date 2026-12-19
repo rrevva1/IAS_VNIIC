@@ -1,0 +1,944 @@
+/**
+ * ИАС УТС — Тема «Корпоративный минимализм» (Концепция 2)
+ * + поддержка плотности [data-density="compact"]
+ * + опциональная тёмная тема [data-theme="dark"] (Концепция 1 «Диспетчерская ИТ»).
+ */
+
+/* ==========================================================================
+   1. Глобальная типографика и базовые поверхности
+   ========================================================================== */
+html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body.app-body {
+    font-family: var(--font-sans);
+    font-size: var(--ias-font-body);
+    line-height: 1.5;
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+}
+
+body.app-body .main-content {
+    font-size: var(--ias-font-body);
+    color: var(--text-primary);
+    background: var(--bg-canvas);
+}
+
+body.app-body .main-content:focus {
+    outline: none;
+}
+
+body.app-body .content-wrapper {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    padding: var(--content-padding) !important;
+}
+
+/* Иерархия заголовков */
+body.app-body h1,
+body.app-body .h1,
+body.app-body .arm-page__title,
+body.app-body .tasks-page__title,
+body.app-body .users-page__title,
+body.app-body .profile-page__title {
+    font-size: var(--ias-font-page-title);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    color: var(--text-primary);
+}
+
+body.app-body h2,
+body.app-body .h2,
+body.app-body .section-title,
+body.app-body .arm-view-card__title,
+body.app-body .tasks-panel__title,
+body.app-body .tasks-kpi-panel__title,
+body.app-body .profile-card__title,
+body.app-body .ref-hub-card__title,
+body.app-body .modal-title,
+body.app-body .offcanvas-title {
+    font-size: var(--ias-font-section-title);
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-primary);
+}
+
+body.app-body h3,
+body.app-body .h3,
+body.app-body .arm-view-section__title,
+body.app-body .arm-form-section__title,
+body.app-body .arm-reassign-section__title,
+body.app-body .arm-op-aside__title,
+body.app-body .work-task-create-section .work-task-card__title,
+body.app-body .tasks-form-card .section-header {
+    font-size: var(--ias-font-heading);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-primary);
+}
+
+body.app-body .text-muted,
+body.app-body small.text-muted,
+body.app-body .form-text {
+    color: var(--text-muted) !important;
+}
+
+/* Табличные цифры (tabular-nums) для таблиц, кодов, дат и счётчиков */
+body.app-body table,
+body.app-body .table,
+body.app-body .ag-theme-quartz,
+body.app-body .ag-theme-quartz .ag-cell,
+body.app-body code,
+body.app-body kbd,
+body.app-body pre,
+body.app-body .badge,
+body.app-body .tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+body.app-body code,
+body.app-body kbd,
+body.app-body pre {
+    font-family: var(--font-mono);
+}
+
+body.app-body a {
+    color: var(--accent-primary);
+}
+
+body.app-body a:hover {
+    color: var(--accent-hover);
+}
+
+/* ==========================================================================
+   2. Доступность: глобальный :focus-visible и Skip Link
+   ========================================================================== */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+.ias-skip-link {
+    position: fixed;
+    top: -100px;
+    left: 0.75rem;
+    z-index: 2000;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.55rem 0.95rem;
+    border-radius: var(--radius-md);
+    background: var(--accent-primary);
+    color: var(--text-on-accent) !important;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: var(--shadow-md);
+    transition: top 0.12s ease;
+}
+
+.ias-skip-link:focus,
+.ias-skip-link:focus-visible {
+    top: 0.75rem;
+    outline: 2px solid var(--bg-surface);
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   3. Сайдбар и кнопки переключения плотности / темы
+   ========================================================================== */
+body.app-body .sidebar {
+    background: var(--sidebar-bg);
+    border-right: 1px solid var(--sidebar-border);
+    font-size: 0.8125rem;
+}
+
+body.app-body .sidebar-brand__subtitle {
+    color: var(--sidebar-text-muted);
+}
+
+body.app-body .sidebar-nav__section {
+    color: var(--sidebar-section-fg);
+}
+
+body.app-body .sidebar-nav__link {
+    color: var(--sidebar-text);
+    font-size: 0.8125rem;
+    border-radius: var(--radius-md);
+}
+
+body.app-body .sidebar-nav__link:hover {
+    background: var(--sidebar-item-hover-bg);
+    color: #FFFFFF;
+}
+
+body.app-body .sidebar-nav__link.is-active {
+    background: var(--sidebar-item-active-bg);
+    color: #FFFFFF;
+    box-shadow: inset 3px 0 0 var(--sidebar-item-active-bar);
+    font-weight: 600;
+}
+
+.sidebar-prefs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+}
+
+.sidebar.expanded .sidebar-prefs {
+    flex-direction: row;
+    gap: 0.35rem;
+}
+
+.btn-sidebar-pref {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #E2E8F0;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-sidebar-pref:hover {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+}
+
+.btn-sidebar-pref[aria-pressed="true"] {
+    background: var(--sidebar-item-active-bg);
+    border-color: rgba(96, 165, 250, 0.5);
+    color: #FFFFFF;
+}
+
+.btn-sidebar-pref .sidebar-footer__text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar:not(.expanded) .btn-sidebar-pref {
+    width: 100%;
+    padding: 0.45rem;
+}
+
+/* ==========================================================================
+   4. Карточки, таблицы и панели
+   ========================================================================== */
+body.app-body .card {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
+body.app-body .card-header {
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-default);
+    padding: calc(var(--card-padding) * 0.78) var(--card-padding);
+    border-top-left-radius: calc(var(--radius-lg) - 1px);
+    border-top-right-radius: calc(var(--radius-lg) - 1px);
+    font-weight: 600;
+}
+
+body.app-body .card-body {
+    padding: var(--card-padding);
+}
+
+body.app-body .card-footer {
+    background-color: var(--bg-subtle);
+    border-top: 1px solid var(--border-default);
+    padding: calc(var(--card-padding) * 0.72) var(--card-padding);
+    border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+    border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+}
+
+body.app-body .table {
+    color: var(--text-primary);
+    border-color: var(--border-default);
+    font-size: var(--ias-font-body);
+}
+
+body.app-body .table > thead th {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+    border-bottom-color: var(--border-default);
+    font-weight: 600;
+    font-size: var(--ias-font-caption);
+    text-transform: none;
+    letter-spacing: 0.01em;
+}
+
+body.app-body .table > :not(caption) > * > * {
+    border-bottom-color: var(--border-default);
+}
+
+[data-density="compact"] body.app-body .table > :not(caption) > * > * {
+    padding: 0.35rem 0.5rem;
+}
+
+/* ==========================================================================
+   5. Кнопки
+   ========================================================================== */
+body.app-body .btn {
+    border-radius: var(--radius-md);
+    font-size: var(--ias-font-body);
+    font-weight: 500;
+    line-height: 1.3;
+    min-height: var(--control-height);
+    padding: var(--control-padding-y) var(--control-padding-x);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body.app-body .btn-sm {
+    min-height: calc(var(--control-height) - 6px);
+    padding: calc(var(--control-padding-y) * 0.65) calc(var(--control-padding-x) * 0.8);
+    font-size: var(--ias-font-caption);
+    border-radius: var(--radius-sm);
+}
+
+body.app-body .btn-sidebar-toggle,
+body.app-body .btn-sidebar-pref,
+body.app-body .btn-sidebar-login,
+body.app-body .btn-sidebar-logout {
+    min-height: unset;
+}
+
+body.app-body .btn-primary {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--text-on-accent);
+}
+
+body.app-body .btn-primary:hover,
+body.app-body .btn-primary:active {
+    background-color: var(--accent-hover);
+    border-color: var(--accent-hover);
+    color: var(--text-on-accent);
+}
+
+body.app-body .btn-primary:focus-visible {
+    box-shadow: var(--focus-ring);
+}
+
+body.app-body .btn-outline-primary {
+    color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    background-color: transparent;
+}
+
+body.app-body .btn-outline-primary:hover {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--text-on-accent);
+}
+
+body.app-body .btn-outline-secondary {
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+    background-color: var(--bg-surface);
+}
+
+body.app-body .btn-outline-secondary:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+body.app-body .btn-secondary {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+body.app-body .btn-secondary:hover {
+    background-color: var(--border-default);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+}
+
+/* ==========================================================================
+   6. Формы и Select2
+   ========================================================================== */
+body.app-body .form-label,
+body.app-body label.col-form-label {
+    font-size: var(--ias-font-body);
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 0.35rem;
+}
+
+body.app-body .form-control,
+body.app-body .form-select,
+body.app-body .input-group-text {
+    font-size: var(--ias-font-body);
+    color: var(--text-primary);
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+    border-radius: var(--radius-md);
+}
+
+body.app-body .form-control:not(textarea),
+body.app-body .form-select {
+    min-height: var(--control-height);
+    padding-top: var(--control-padding-y);
+    padding-bottom: var(--control-padding-y);
+}
+
+body.app-body .form-control-sm:not(textarea),
+body.app-body .form-select-sm {
+    min-height: calc(var(--control-height) - 6px);
+    font-size: var(--ias-font-caption);
+    border-radius: var(--radius-sm);
+}
+
+body.app-body .form-control::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+body.app-body .form-control:focus,
+body.app-body .form-select:focus {
+    border-color: var(--accent-primary);
+    box-shadow: var(--focus-ring);
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+}
+
+body.app-body .input-group-text {
+    background-color: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+/* Select2 (Bootstrap 5 theme) */
+body.app-body .select2-container--bootstrap-5 .select2-selection {
+    min-height: var(--control-height);
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    font-size: var(--ias-font-body);
+}
+
+body.app-body .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+    color: var(--text-primary);
+    line-height: calc(var(--control-height) - 12px);
+}
+
+body.app-body .select2-container--bootstrap-5.select2-container--focus .select2-selection,
+body.app-body .select2-container--bootstrap-5.select2-container--open .select2-selection {
+    border-color: var(--accent-primary);
+    box-shadow: var(--focus-ring);
+}
+
+body.app-body .select2-container--bootstrap-5 .select2-dropdown {
+    background-color: var(--bg-elevated);
+    border-color: var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    color: var(--text-primary);
+}
+
+body.app-body .select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field {
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+    border-radius: var(--radius-sm);
+}
+
+body.app-body .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option {
+    color: var(--text-primary);
+    font-size: var(--ias-font-body);
+}
+
+body.app-body .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option--highlighted,
+body.app-body .select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--selected {
+    background-color: var(--accent-soft);
+    color: var(--text-primary);
+}
+
+/* ==========================================================================
+   7. Бейджи и семантические статусы
+   ========================================================================== */
+body.app-body .badge {
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 0.3em 0.65em;
+}
+
+.ias-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 999px;
+    font-size: var(--ias-font-caption);
+    font-weight: 600;
+    line-height: 1.3;
+    border: 1px solid transparent;
+}
+
+.ias-badge--ok {
+    background-color: var(--status-ok-bg);
+    color: var(--status-ok-fg);
+    border-color: var(--status-ok-border);
+}
+
+.ias-badge--warn {
+    background-color: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    border-color: var(--status-warn-border);
+}
+
+.ias-badge--danger {
+    background-color: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+    border-color: var(--status-danger-border);
+}
+
+.ias-badge--neutral {
+    background-color: var(--status-neutral-bg);
+    color: var(--status-neutral-fg);
+    border-color: var(--status-neutral-border);
+}
+
+/* ==========================================================================
+   8. Модальные окна (Bootstrap 5)
+   ========================================================================== */
+body.app-body .modal-content {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+}
+
+body.app-body .modal-header {
+    background-color: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-default);
+    border-top-left-radius: calc(var(--radius-lg) - 1px);
+    border-top-right-radius: calc(var(--radius-lg) - 1px);
+    padding: 0.9rem 1.25rem;
+}
+
+body.app-body .modal-body {
+    padding: 1.25rem;
+}
+
+body.app-body .modal-footer {
+    background-color: var(--bg-subtle);
+    border-top: 1px solid var(--border-default);
+    border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+    border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+    padding: 0.8rem 1.25rem;
+}
+
+/* ==========================================================================
+   9. AG Grid (.ag-theme-quartz) — привязка к токенам и плотности
+   ========================================================================== */
+body.app-body .ag-theme-quartz {
+    --ag-font-family: var(--font-sans);
+    --ag-font-size: var(--ias-font-body);
+    --ag-row-height: var(--row-height);
+    --ag-header-height: var(--header-row-height);
+    --ag-cell-horizontal-padding: var(--ag-cell-padding-x);
+    --ag-background-color: var(--bg-surface);
+    --ag-foreground-color: var(--text-primary);
+    --ag-data-color: var(--text-primary);
+    --ag-secondary-foreground-color: var(--text-secondary);
+    --ag-header-background-color: var(--bg-subtle);
+    --ag-header-foreground-color: var(--text-secondary);
+    --ag-border-color: var(--border-default);
+    --ag-row-border-color: var(--border-default);
+    --ag-odd-row-background-color: var(--bg-surface);
+    --ag-row-hover-color: var(--accent-soft);
+    --ag-selected-row-background-color: var(--accent-soft);
+    --ag-wrapper-border-radius: var(--radius-md);
+    --ag-input-focus-border-color: var(--accent-primary);
+    --ag-checkbox-checked-color: var(--accent-primary);
+    --ag-control-panel-background-color: var(--bg-elevated);
+    --ag-popup-shadow: var(--shadow-md);
+    font-family: var(--font-sans);
+    font-size: var(--ias-font-body);
+}
+
+body.app-body .ag-theme-quartz .ag-root-wrapper {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background-color: var(--bg-surface);
+}
+
+body.app-body .ag-theme-quartz .ag-header {
+    background-color: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-default);
+}
+
+body.app-body .ag-theme-quartz .ag-header-cell-text {
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+body.app-body .ag-theme-quartz .ag-paging-panel {
+    background-color: var(--bg-subtle);
+    border-top: 1px solid var(--border-default);
+    color: var(--text-secondary);
+}
+
+[data-density="compact"] body.app-body .ag-theme-quartz .ag-cell {
+    line-height: 1.3;
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+/* ==========================================================================
+   10. Единый доступный диалог подтверждения (.ias-confirm-modal)
+   ========================================================================== */
+.ias-confirm-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: var(--backdrop-bg);
+    backdrop-filter: blur(2px);
+    animation: ias-confirm-fade 140ms ease-out;
+}
+
+.ias-confirm-modal {
+    width: min(29rem, 100%);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    font-family: var(--font-sans);
+    animation: ias-confirm-pop 160ms ease-out;
+}
+
+.ias-confirm-modal__header {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 1rem 1.25rem 0.75rem;
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-subtle);
+}
+
+.ias-confirm-modal__icon {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+}
+
+.ias-confirm-modal--primary .ias-confirm-modal__icon {
+    background: var(--accent-soft);
+    color: var(--accent-primary);
+}
+
+.ias-confirm-modal--warning .ias-confirm-modal__icon {
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+}
+
+.ias-confirm-modal--danger .ias-confirm-modal__icon {
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+}
+
+.ias-confirm-modal__title {
+    margin: 0;
+    font-size: var(--ias-font-section-title);
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.ias-confirm-modal__body {
+    padding: 1rem 1.25rem;
+}
+
+.ias-confirm-modal__message {
+    margin: 0;
+    font-size: var(--ias-font-body);
+    line-height: 1.5;
+    color: var(--text-primary);
+    white-space: pre-line;
+}
+
+.ias-confirm-modal__details {
+    margin-top: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    font-size: var(--ias-font-caption);
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.ias-confirm-modal__details ul {
+    margin: 0;
+    padding-left: 1.1rem;
+}
+
+.ias-confirm-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.8rem 1.25rem;
+    border-top: 1px solid var(--border-default);
+    background: var(--bg-subtle);
+}
+
+@keyframes ias-confirm-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes ias-confirm-pop {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ==========================================================================
+   11. Единый стек уведомлений (.ias-toast-stack)
+   ========================================================================== */
+.ias-toast-stack {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1600;
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: min(26rem, calc(100vw - 2rem));
+    pointer-events: none;
+}
+
+.ias-toast {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+}
+
+.ias-toast__close {
+    color: var(--text-muted);
+}
+
+.ias-toast__close:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.ias-toast--success {
+    border-left: 4px solid var(--status-ok-fg);
+}
+
+.ias-toast--danger {
+    border-left: 4px solid var(--status-danger-fg);
+}
+
+.ias-toast--warning {
+    border-left: 4px solid var(--status-warn-fg);
+}
+
+.ias-toast--info {
+    border-left: 4px solid var(--accent-primary);
+}
+
+/* ==========================================================================
+   12. Тёмная тема [data-theme="dark"] — доводка компонентов и поверхностей
+   ========================================================================== */
+[data-theme="dark"] body.app-body .bg-white,
+[data-theme="dark"] body.app-body .bg-light {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .text-dark {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] body.app-body .border,
+[data-theme="dark"] body.app-body .border-top,
+[data-theme="dark"] body.app-body .border-bottom,
+[data-theme="dark"] body.app-body .border-start,
+[data-theme="dark"] body.app-body .border-end {
+    border-color: var(--border-default) !important;
+}
+
+[data-theme="dark"] body.app-body .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+[data-theme="dark"] body.app-body .form-check-input {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+}
+
+[data-theme="dark"] body.app-body .form-check-input:checked {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+}
+
+[data-theme="dark"] body.app-body .form-select {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23CBD5E1' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+[data-theme="dark"] body.app-body .dropdown-menu {
+    background-color: var(--bg-elevated);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-md);
+}
+
+[data-theme="dark"] body.app-body .dropdown-item {
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .dropdown-item:hover,
+[data-theme="dark"] body.app-body .dropdown-item:focus {
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .nav-tabs {
+    border-bottom-color: var(--border-default);
+}
+
+[data-theme="dark"] body.app-body .nav-tabs .nav-link {
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] body.app-body .nav-tabs .nav-link:hover {
+    border-color: var(--border-default);
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .nav-tabs .nav-link.active {
+    background-color: var(--bg-surface);
+    border-color: var(--border-default) var(--border-default) var(--bg-surface);
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .list-group-item {
+    background-color: var(--bg-surface);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+}
+
+[data-theme="dark"] body.app-body .page-link {
+    background-color: var(--bg-surface);
+    border-color: var(--border-default);
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] body.app-body .page-item.active .page-link {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--text-on-accent);
+}
+
+[data-theme="dark"] body.app-body .alert-info {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: #BAE6FD;
+}
+
+[data-theme="dark"] body.app-body .alert-success {
+    background-color: var(--status-ok-bg);
+    border-color: var(--status-ok-border);
+    color: var(--status-ok-fg);
+}
+
+[data-theme="dark"] body.app-body .alert-warning {
+    background-color: var(--status-warn-bg);
+    border-color: var(--status-warn-border);
+    color: var(--status-warn-fg);
+}
+
+[data-theme="dark"] body.app-body .alert-danger {
+    background-color: var(--status-danger-bg);
+    border-color: var(--status-danger-border);
+    color: var(--status-danger-fg);
+}
+
+/* Тёмные поверхности внутренних панелей приложения */
+[data-theme="dark"] body.app-body .tasks-panel,
+[data-theme="dark"] body.app-body .tasks-kpi-panel,
+[data-theme="dark"] body.app-body .profile-card,
+[data-theme="dark"] body.app-body .arm-view-card,
+[data-theme="dark"] body.app-body .arm-view-section,
+[data-theme="dark"] body.app-body .arm-form-section,
+[data-theme="dark"] body.app-body .ref-hub-card,
+[data-theme="dark"] body.app-body .about-card,
+[data-theme="dark"] body.app-body .dashboard-widget,
+[data-theme="dark"] body.app-body .dashboard-kpi-card {
+    background-color: var(--bg-surface);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+}
+
+/* AG Grid тёмная тема: попапы, фильтры и редакторы */
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-menu,
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-popup-child,
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-filter-wrapper {
+    background-color: var(--bg-elevated);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz input[class^="ag-"],
+[data-theme="dark"] body.app-body .ag-theme-quartz select[class^="ag-"],
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-picker-field-wrapper {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+[data-theme="dark"] body.app-body .ag-theme-quartz .ag-icon {
+    color: var(--text-secondary);
+}
+
+[data-theme="dark"] body.app-body .sidebar-tooltip {
+    background: #1A2436;
+    color: #F1F5F9;
+    border-color: #334155;
+}

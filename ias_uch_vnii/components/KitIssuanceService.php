@@ -49,15 +49,18 @@ class KitIssuanceService
         $baseQuery = Equipment::find()
             ->alias('e')
             ->innerJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->innerJoin(['ds' => DicEquipmentStatus::tableName()], 'ds.id = e.status_id')
             ->with('location')
             ->where([
                 'e.is_deleted' => false,
                 'e.is_archived' => false,
                 'l.location_type' => 'склад',
+                'ds.is_final' => false,
+                'ds.status_code' => ['in_stock', 'in_use'],
             ])
             ->andWhere(['e.responsible_user_id' => null]);
 
-        if (Yii::$app->db->getTableSchema('equipment_links', true) !== null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) !== null) {
             $baseQuery->andWhere(['not exists', $linkedChildExists]);
         }
 
@@ -152,51 +155,66 @@ class KitIssuanceService
             return ['success' => false, 'message' => 'Получатель не найден.'];
         }
 
-        $host = $this->findWarehouseUnit($hostId);
-        if ($host === null) {
-            return ['success' => false, 'message' => 'Системный блок не найден на складе или уже выдан.'];
-        }
-        if (!EquipmentKitHelper::isHostEquipment($host)) {
-            return ['success' => false, 'message' => 'Выбранная единица не является системным блоком или ПК.'];
-        }
-
-        /** @var Equipment[] $monitors */
-        $monitors = [];
-        foreach ($monitorIds as $monitorId) {
-            $monitor = $this->findWarehouseUnit($monitorId);
-            if ($monitor === null) {
-                return ['success' => false, 'message' => 'Монитор #' . $monitorId . ' не найден на складе или уже привязан к комплекту.'];
-            }
-            if (!EquipmentKitHelper::isMonitorEquipment($monitor)) {
-                return ['success' => false, 'message' => 'Единица #' . $monitorId . ' не является монитором.'];
-            }
-            $monitors[] = $monitor;
-        }
-
-        $ups = null;
-        if ($upsId !== null && $upsId > 0) {
-            $ups = $this->findWarehouseUnit($upsId);
-            if ($ups === null) {
-                return ['success' => false, 'message' => 'ИБП не найден на складе или уже привязан к комплекту.'];
-            }
-            if (!EquipmentKitHelper::isUpsEquipment($ups)) {
-                return ['success' => false, 'message' => 'Выбранная единица не является ИБП.'];
-            }
-        }
-
         if ($statusId === null || $statusId <= 0) {
             $statusId = DicEquipmentStatus::getDefaultId();
+        } else {
+            $targetStatus = DicEquipmentStatus::findOne($statusId);
+            if ($targetStatus === null || (bool) $targetStatus->is_final || !in_array((string) $targetStatus->status_code, ['in_stock', 'in_use'], true)) {
+                return ['success' => false, 'message' => 'Указан недопустимый статус для выдачи комплекта.'];
+            }
         }
 
-        if ($ups !== null && $this->hostHasLinkType($hostId, EquipmentLink::TYPE_UPS)) {
-            return ['success' => false, 'message' => 'У выбранного системного блока уже есть привязанный ИБП.'];
-        }
-
+        $lockIds = array_merge([$hostId], $monitorIds, ($upsId !== null && $upsId > 0) ? [$upsId] : []);
         $updated = 0;
+        $monitors = [];
+        $ups = null;
+
         $transaction = Yii::$app->db->beginTransaction();
         try {
+            $this->lockEquipmentIds($lockIds);
+
+            $host = $this->findWarehouseUnit($hostId);
+            if ($host === null) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Системный блок не найден на складе, уже выдан или имеет недопустимый статус.'];
+            }
+            if (!EquipmentKitHelper::isHostEquipment($host)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Выбранная единица не является системным блоком или ПК.'];
+            }
+
+            foreach ($monitorIds as $monitorId) {
+                $monitor = $this->findWarehouseUnit($monitorId);
+                if ($monitor === null) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Монитор #' . $monitorId . ' не найден на складе, уже привязан к комплекту или имеет недопустимый статус.'];
+                }
+                if (!EquipmentKitHelper::isMonitorEquipment($monitor)) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Единица #' . $monitorId . ' не является монитором.'];
+                }
+                $monitors[] = $monitor;
+            }
+
+            if ($upsId !== null && $upsId > 0) {
+                $ups = $this->findWarehouseUnit($upsId);
+                if ($ups === null) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'ИБП не найден на складе, уже привязан к комплекту или имеет недопустимый статус.'];
+                }
+                if (!EquipmentKitHelper::isUpsEquipment($ups)) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Выбранная единица не является ИБП.'];
+                }
+            }
+
+            if ($ups !== null && $this->hostHasLinkType($hostId, EquipmentLink::TYPE_UPS)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'У выбранного системного блока уже есть привязанный ИБП.'];
+            }
+
             if (!$this->assignFromWarehouse($host, $responsibleUserId, $locationId, $statusId)) {
-                throw new \RuntimeException('Не удалось выдать системный блок.');
+                throw new \DomainException('Не удалось выдать системный блок.');
             }
             $host->refresh();
             $this->applyHostNetworkProfile($host, $hostname, $ipAddress);
@@ -206,7 +224,7 @@ class KitIssuanceService
                 $this->attachChildLink($host, $monitor, EquipmentLink::TYPE_MONITOR, 'issue_kit');
                 $monitor->refresh();
                 if (!$this->syncChildToHost($monitor, $host, $statusId)) {
-                    throw new \RuntimeException('Не удалось синхронизировать монитор #' . $monitor->id . ' с комплектом.');
+                    throw new \DomainException('Не удалось синхронизировать монитор #' . $monitor->id . ' с комплектом.');
                 }
                 $updated++;
             }
@@ -215,17 +233,20 @@ class KitIssuanceService
                 $this->attachChildLink($host, $ups, EquipmentLink::TYPE_UPS, 'issue_kit');
                 $ups->refresh();
                 if (!$this->syncChildToHost($ups, $host, $statusId)) {
-                    throw new \RuntimeException('Не удалось синхронизировать ИБП с комплектом.');
+                    throw new \DomainException('Не удалось синхронизировать ИБП с комплектом.');
                 }
                 $updated++;
             }
 
             $transaction->commit();
+        } catch (\DomainException $e) {
+            $transaction->rollBack();
+            return ['success' => false, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
             $transaction->rollBack();
             Yii::error('KitIssuanceService::issueKit failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => 'Ошибка выдачи комплекта: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Ошибка выдачи комплекта.'];
         }
 
         $monitorCount = count($monitors);
@@ -271,55 +292,75 @@ class KitIssuanceService
             return ['success' => false, 'message' => 'Системный блок и выдаваемая техника должны быть разными единицами.'];
         }
 
-        $host = Equipment::find()
-            ->where(['id' => $hostId, 'is_deleted' => false, 'is_archived' => false])
-            ->with('location')
-            ->one();
-        if ($host === null) {
-            return ['success' => false, 'message' => 'Системный блок не найден.'];
-        }
-        if (!EquipmentKitHelper::isHostEquipment($host)) {
-            return ['success' => false, 'message' => 'Выдача со склада доступна для системного блока, ПК, ноутбука или моноблока.'];
-        }
-        if (EquipmentKitHelper::isEquipmentOnWarehouse($host)) {
-            return ['success' => false, 'message' => 'Системный блок находится на складе. Для выдачи комплекта используйте операцию со склада.'];
-        }
-        if ($host->location_id === null || (int) $host->location_id <= 0) {
-            return ['success' => false, 'message' => 'У системного блока не указано помещение — сначала назначьте помещение.'];
-        }
-
-        $component = $this->findWarehouseUnit($componentId);
-        if ($component === null) {
-            return ['success' => false, 'message' => 'Техника не найдена на складе или уже привязана к комплекту.'];
-        }
-
         $linkType = $kind === 'ups' ? EquipmentLink::TYPE_UPS : EquipmentLink::TYPE_MONITOR;
-        if ($kind === 'monitor' && !EquipmentKitHelper::isMonitorEquipment($component)) {
-            return ['success' => false, 'message' => 'Выбранная единица не является монитором.'];
-        }
-        if ($kind === 'ups' && !EquipmentKitHelper::isUpsEquipment($component)) {
-            return ['success' => false, 'message' => 'Выбранная единица не является ИБП.'];
-        }
-        if ($kind === 'ups' && $this->hostHasLinkType($hostId, EquipmentLink::TYPE_UPS)) {
-            return ['success' => false, 'message' => 'У выбранного системного блока уже есть привязанный ИБП.'];
-        }
-
         $statusId = DicEquipmentStatus::getDefaultId();
         $updated = 0;
+
         $transaction = Yii::$app->db->beginTransaction();
         try {
+            $this->lockEquipmentIds([$hostId, $componentId]);
+
+            $host = Equipment::find()
+                ->alias('e')
+                ->innerJoin(['ds' => DicEquipmentStatus::tableName()], 'ds.id = e.status_id')
+                ->where([
+                    'e.id' => $hostId,
+                    'e.is_deleted' => false,
+                    'e.is_archived' => false,
+                    'ds.is_final' => false,
+                ])
+                ->with(['location', 'equipmentStatus'])
+                ->one();
+            if ($host === null) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Системный блок не найден или списан.'];
+            }
+            if (!EquipmentKitHelper::isHostEquipment($host)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Выдача со склада доступна для системного блока, ПК, ноутбука или моноблока.'];
+            }
+            if (EquipmentKitHelper::isEquipmentOnWarehouse($host)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Системный блок находится на складе. Для выдачи комплекта используйте операцию со склада.'];
+            }
+            if ($host->location_id === null || (int) $host->location_id <= 0) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'У системного блока не указано помещение — сначала назначьте помещение.'];
+            }
+
+            $component = $this->findWarehouseUnit($componentId);
+            if ($component === null) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Техника не найдена на складе, уже привязана к комплекту или имеет недопустимый статус.'];
+            }
+            if ($kind === 'monitor' && !EquipmentKitHelper::isMonitorEquipment($component)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Выбранная единица не является монитором.'];
+            }
+            if ($kind === 'ups' && !EquipmentKitHelper::isUpsEquipment($component)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Выбранная единица не является ИБП.'];
+            }
+            if ($kind === 'ups' && $this->hostHasLinkType($hostId, EquipmentLink::TYPE_UPS)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'У выбранного системного блока уже есть привязанный ИБП.'];
+            }
+
             $this->attachChildLink($host, $component, $linkType, 'issue_from_warehouse');
             $component->refresh();
             if (!$this->syncIssuedChildToHost($component, $host, $statusId)) {
-                throw new \RuntimeException('Не удалось синхронизировать технику с системным блоком.');
+                throw new \DomainException('Не удалось синхронизировать технику с системным блоком.');
             }
             $updated++;
             $transaction->commit();
+        } catch (\DomainException $e) {
+            $transaction->rollBack();
+            return ['success' => false, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
             $transaction->rollBack();
             Yii::error('KitIssuanceService::issueComponentToHost failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => 'Ошибка выдачи со склада: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Ошибка выдачи со склада.'];
         }
 
         AuditLog::log('equipment.issue_from_warehouse', 'equipment', $hostId, 'success', [
@@ -340,20 +381,53 @@ class KitIssuanceService
         ];
     }
 
+    /**
+     * Пессимистическая блокировка строк equipment в детерминированном порядке ID (защита от гонок и дедлоков).
+     *
+     * @param int[] $ids
+     */
+    private function lockEquipmentIds(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn(int $id): bool => $id > 0
+        )));
+        sort($ids, SORT_NUMERIC);
+        if ($ids === []) {
+            return;
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $idx => $id) {
+            $key = ':id' . $idx;
+            $placeholders[] = $key;
+            $params[$key] = $id;
+        }
+
+        Yii::$app->db->createCommand(
+            'SELECT id FROM {{%equipment}} WHERE id IN (' . implode(', ', $placeholders) . ') ORDER BY id ASC FOR UPDATE',
+            $params
+        )->queryColumn();
+    }
+
     private function findWarehouseUnit(int $id): ?Equipment
     {
         $query = Equipment::find()
             ->alias('e')
             ->innerJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->innerJoin(['ds' => DicEquipmentStatus::tableName()], 'ds.id = e.status_id')
             ->where([
                 'e.id' => $id,
                 'e.is_deleted' => false,
                 'e.is_archived' => false,
                 'l.location_type' => 'склад',
                 'e.responsible_user_id' => null,
+                'ds.is_final' => false,
+                'ds.status_code' => ['in_stock', 'in_use'],
             ]);
 
-        if (Yii::$app->db->getTableSchema('equipment_links', true) !== null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) !== null) {
             $query->andWhere(['not exists', (new Query())
                 ->from(['el' => EquipmentLink::tableName()])
                 ->where('el.child_equipment_id = e.id')]);
@@ -367,7 +441,7 @@ class KitIssuanceService
 
     private function hostHasLinkType(int $hostId, string $linkType): bool
     {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return false;
         }
 
@@ -439,7 +513,7 @@ class KitIssuanceService
 
     private function attachChildLink(Equipment $host, Equipment $child, string $linkType, string $historyComment = 'issue_kit'): void
     {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             throw new \RuntimeException('Таблица связей оборудования недоступна.');
         }
 
@@ -548,7 +622,7 @@ class KitIssuanceService
             return [];
         }
 
-        $schema = Yii::$app->db->getTableSchema('part_char_values', true);
+        $schema = Yii::$app->db->getTableSchema('part_char_values', false);
         if ($schema === null) {
             return array_fill_keys($equipmentIds, ['hostname' => '', 'ip' => '']);
         }

@@ -13,8 +13,11 @@ let previewModalInstance = null;
  * Глобальная функция для открытия модального окна предпросмотра
  */
 window.openPreviewModalFromGrid = function(attachmentId, filename, previewUrl) {
-    const downloadUrl = '/index.php?r=tasks/download&id=' + attachmentId;
-    
+    const safeFilename = filename == null ? '' : String(filename);
+    const safeAttachmentId = attachmentId == null ? '' : String(attachmentId);
+    const downloadUrl = '/index.php?r=tasks/download&id=' + encodeURIComponent(safeAttachmentId);
+    const isSafeRelativeUrl = typeof previewUrl === 'string' && /^\/index\.php\?/.test(previewUrl);
+
     // Обновляем заголовок модального окна
     let modalTitle = document.querySelector('#previewModal .modal-title');
     if (!modalTitle) {
@@ -23,39 +26,74 @@ window.openPreviewModalFromGrid = function(attachmentId, filename, previewUrl) {
     if (!modalTitle) {
         modalTitle = document.querySelector('.modal-title');
     }
-    
+
     if (modalTitle) {
-        modalTitle.textContent = 'Предпросмотр: ' + filename;
+        modalTitle.textContent = 'Предпросмотр: ' + safeFilename;
     }
-    
+
     // Обновляем ссылку на скачивание
     const downloadBtn = document.getElementById('downloadBtn');
     if (downloadBtn) {
         downloadBtn.setAttribute('href', downloadUrl);
     }
-    
+
     // Определяем тип файла
-    const extension = filename.split('.').pop().toLowerCase();
-    let previewContent = '';
-    
-    if (extension === 'pdf') {
-        previewContent = '<iframe src="' + previewUrl + '" style="width: 100%; height: 80vh; border: none;"></iframe>';
-    } else if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'svg'].includes(extension)) {
-        previewContent = '<img src="' + previewUrl + '" alt="' + filename + '" style="max-width: 100%; max-height: 80vh; object-fit: contain;">';
-    } else {
-        previewContent = '<div class="text-center" style="padding: 50px; color: #fff;"><i class="glyphicon glyphicon-file" style="font-size: 48px; margin-bottom: 20px;"></i><br><p>Предпросмотр недоступен для данного типа файла</p><p><a href="' + downloadUrl + '" class="btn btn-primary">Скачать файл</a></p></div>';
-    }
-    
-    // Загружаем контент в модальное окно
+    const dotIndex = safeFilename.lastIndexOf('.');
+    const extension = dotIndex !== -1 ? safeFilename.slice(dotIndex + 1).toLowerCase() : '';
+
+    // Загружаем контент в модальное окно через безопасный DOM API (без конкатенации innerHTML)
     let previewContentDiv = document.getElementById('previewContent');
     if (!previewContentDiv) {
         previewContentDiv = document.querySelector('#previewModal .modal-body');
     }
-    
-    if (previewContentDiv) {
-        previewContentDiv.innerHTML = previewContent;
-    } else {
+
+    if (!previewContentDiv) {
         return;
+    }
+
+    previewContentDiv.textContent = '';
+
+    if (extension === 'pdf' && isSafeRelativeUrl) {
+        const iframe = document.createElement('iframe');
+        iframe.src = previewUrl;
+        iframe.style.width = '100%';
+        iframe.style.height = '80vh';
+        iframe.style.border = 'none';
+        previewContentDiv.appendChild(iframe);
+    } else if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg'].includes(extension) && isSafeRelativeUrl) {
+        const img = document.createElement('img');
+        img.src = previewUrl;
+        img.alt = safeFilename;
+        img.style.maxWidth = '100%';
+        img.style.maxHeight = '80vh';
+        img.style.objectFit = 'contain';
+        previewContentDiv.appendChild(img);
+    } else {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'text-center';
+        wrapper.style.padding = '50px';
+        wrapper.style.color = '#fff';
+
+        const icon = document.createElement('i');
+        icon.className = 'glyphicon glyphicon-file';
+        icon.style.fontSize = '48px';
+        icon.style.marginBottom = '20px';
+        wrapper.appendChild(icon);
+        wrapper.appendChild(document.createElement('br'));
+
+        const msgP = document.createElement('p');
+        msgP.textContent = 'Предпросмотр недоступен для данного типа файла';
+        wrapper.appendChild(msgP);
+
+        const linkP = document.createElement('p');
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.className = 'btn btn-primary';
+        link.textContent = 'Скачать файл';
+        linkP.appendChild(link);
+        wrapper.appendChild(linkP);
+
+        previewContentDiv.appendChild(wrapper);
     }
     
     // Получаем или создаем экземпляр модального окна
@@ -310,8 +348,8 @@ function initializeAgGrid() {
         gridDiv.innerHTML = `
             <div class="alert alert-danger" style="margin: 20px;">
                 <h4>❌ Ошибка инициализации AG Grid</h4>
-                <p><strong>Ошибка:</strong> ${error.message}</p>
-                <p><strong>Стек:</strong> ${error.stack || 'недоступен'}</p>
+                <p><strong>Ошибка:</strong> ${escapeTaskHtml(error && error.message)}</p>
+                <p><strong>Стек:</strong> ${escapeTaskHtml((error && error.stack) || 'недоступен')}</p>
                 <p>Откройте консоль браузера (F12) для подробностей</p>
                 <p><button onclick="location.reload()" class="btn btn-primary">Обновить страницу</button></p>
             </div>
@@ -387,10 +425,13 @@ function renderTaskStatusBadge(statusCode, statusName) {
         cancelled: 'tasks-status-pill--cancelled',
     };
     const cls = map[code] || 'tasks-status-pill--default';
-    return '<span class="tasks-status-pill ' + cls + '">' + escapeHtml(name) + '</span>';
+    return '<span class="tasks-status-pill ' + cls + '">' + escapeTaskHtml(name) + '</span>';
 }
 
-function escapeHtml(text) {
+function escapeTaskHtml(text) {
+    if (typeof window.escapeHtml === 'function') {
+        return window.escapeHtml(text);
+    }
     if (text == null) {
         return '';
     }
@@ -398,20 +439,21 @@ function escapeHtml(text) {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function renderTaskIdLink(id) {
-    return '<a href="#" class="tasks-grid-link" data-task-view="' + encodeURIComponent(id) + '">#' + id + '</a>';
+    return '<a href="#" class="tasks-grid-link" data-task-view="' + encodeURIComponent(id) + '">#' + escapeTaskHtml(id) + '</a>';
 }
 
 function renderTaskDescriptionLink(id, text) {
     const value = text != null ? String(text) : '';
     if (!id) {
-        return escapeHtml(value);
+        return escapeTaskHtml(value);
     }
     return '<a href="#" class="tasks-grid-link tasks-grid-link--description" data-task-view="' + encodeURIComponent(id) + '"'
-        + ' title="Открыть заявку">' + escapeHtml(value) + '</a>';
+        + ' title="Открыть заявку">' + escapeTaskHtml(value) + '</a>';
 }
 
 function getTaskExecutorNames(data) {
@@ -450,12 +492,12 @@ function renderExecutorCell(params) {
         if (executorNames.length === 1) {
             return '<span class="tasks-executor-readonly tasks-executor-readonly--single"'
                 + ' title="Изменение — в разделе «Задачи»">'
-                + escapeHtml(executorNames[0]) + '</span>';
+                + escapeTaskHtml(executorNames[0]) + '</span>';
         }
         let listHtml = '<ul class="tasks-executor-list list-unstyled mb-0"'
             + ' title="Изменение — в разделе «Задачи»">';
         executorNames.forEach(function(name) {
-            listHtml += '<li class="tasks-executor-readonly">' + escapeHtml(name) + '</li>';
+            listHtml += '<li class="tasks-executor-readonly">' + escapeTaskHtml(name) + '</li>';
         });
         listHtml += '</ul>';
         return listHtml;
@@ -463,7 +505,7 @@ function renderExecutorCell(params) {
 
     return '<div class="tasks-executor-select-wrap">'
         + '<select class="form-select form-select-sm executor-change-ag executor-change-ag--grid"'
-        + ' data-task-id="' + params.data.id + '"'
+        + ' data-task-id="' + escapeTaskHtml(params.data.id) + '"'
         + ' aria-label="Назначить исполнителя">'
         + buildExecutorOptionsHtml('', '')
         + '</select></div>';
@@ -475,16 +517,16 @@ function buildExecutorOptionsHtml(selectedId, currentName) {
     const selected = selectedId ? String(selectedId) : '';
 
     if (selected && !allUsers[selected] && currentName) {
-        html += '<option value="' + escapeHtml(selected) + '" selected>'
-            + escapeHtml(currentName) + '</option>';
+        html += '<option value="' + escapeTaskHtml(selected) + '" selected>'
+            + escapeTaskHtml(currentName) + '</option>';
     }
 
     Object.entries(allUsers).forEach(function(entry) {
         const id = entry[0];
         const name = entry[1];
         const isSelected = selected && id === selected;
-        html += '<option value="' + escapeHtml(id) + '"' + (isSelected ? ' selected' : '') + '>'
-            + escapeHtml(name) + '</option>';
+        html += '<option value="' + escapeTaskHtml(id) + '"' + (isSelected ? ' selected' : '') + '>'
+            + escapeTaskHtml(name) + '</option>';
     });
 
     return html;
@@ -614,7 +656,7 @@ function getColumnDefinitions() {
         cellClass: 'ag-cell-description-wrap',
         cellRenderer: function(params) {
             if (!params.data || !params.data.id) {
-                return params.value != null ? escapeHtml(String(params.value)) : '';
+                return params.value != null ? escapeTaskHtml(String(params.value)) : '';
             }
             return renderTaskDescriptionLink(params.data.id, params.value);
         },
@@ -740,20 +782,21 @@ function getColumnDefinitions() {
             
             let html = '<div class="tasks-attachments-cell">';
             attachments.forEach(attachment => {
-                const iconClass = attachment.icon;
+                const iconClass = escapeTaskHtml(attachment.icon || 'fa-file');
+                const safeName = escapeTaskHtml(attachment.name);
                 if (attachment.is_previewable) {
                     html += `<a href="javascript:void(0);" 
                         class="tasks-attachment-chip tasks-attachment-chip--preview preview-link" 
-                        title="${escapeHtml(attachment.name)}" 
-                        data-ag-attachment-id="${attachment.id}"
-                        data-ag-filename="${escapeHtml(attachment.name)}"
-                        data-ag-preview-url="${attachment.preview_url}">
+                        title="${safeName}" 
+                        data-ag-attachment-id="${escapeTaskHtml(attachment.id)}"
+                        data-ag-filename="${safeName}"
+                        data-ag-preview-url="${escapeTaskHtml(attachment.preview_url)}">
                         <i class="fa ${iconClass}" aria-hidden="true"></i>
                     </a>`;
                 } else {
-                    html += `<a href="${attachment.download_url}" 
+                    html += `<a href="${escapeTaskHtml(attachment.download_url)}" 
                         class="tasks-attachment-chip tasks-attachment-chip--file" 
-                        title="${escapeHtml(attachment.name)}">
+                        title="${safeName}">
                         <i class="fa ${iconClass}" aria-hidden="true"></i>
                     </a>`;
                 }
@@ -773,7 +816,7 @@ function getColumnDefinitions() {
             if (!text) {
                 return '<span class="tasks-grid-empty">—</span>';
             }
-            return text.length > 50 ? escapeHtml(text.substring(0, 50) + '…') : escapeHtml(text);
+            return text.length > 50 ? escapeTaskHtml(text.substring(0, 50) + '…') : escapeTaskHtml(text);
         },
         tooltipField: 'comment',
     };
@@ -1156,7 +1199,7 @@ function openCreateTaskModal() {
             $('#createTaskModalBody').html(
                 '<div class="alert alert-danger">' +
                 '<i class="fas fa-circle-exclamation"></i> ' +
-                'Ошибка загрузки формы: ' + error +
+                'Ошибка загрузки формы: ' + escapeTaskHtml(error) +
                 '</div>'
             );
         }
@@ -1238,7 +1281,9 @@ function displayFormErrors(errors) {
         
         $formGroup.addClass('has-error');
         
-        var errorHtml = '<div class="help-block">' + messages.join('<br>') + '</div>';
+        var errorHtml = '<div class="help-block">'
+            + (Array.isArray(messages) ? messages : [messages]).map(escapeTaskHtml).join('<br>')
+            + '</div>';
         $field.after(errorHtml);
     });
 }

@@ -5,7 +5,22 @@
     'use strict';
 
     var DEFAULT_INTERVAL_MS = 5000;
+    var MAX_BACKOFF_MS = 60000;
     var polls = [];
+
+    function dispatchSyncStatus(detail) {
+        if (typeof CustomEvent !== 'function') {
+            return;
+        }
+        try {
+            document.dispatchEvent(new CustomEvent('ias:sync-status', {
+                bubbles: true,
+                detail: detail,
+            }));
+        } catch (err) {
+            /* ignore */
+        }
+    }
 
     function isPageVisible() {
         return typeof document.hidden === 'undefined' || !document.hidden;
@@ -62,11 +77,16 @@
             return null;
         }
 
+        var baseIntervalMs = config.intervalMs || DEFAULT_INTERVAL_MS;
         var state = {
             timer: null,
             version: config.initialVersion || '',
             paused: false,
-            intervalMs: config.intervalMs || DEFAULT_INTERVAL_MS,
+            intervalMs: baseIntervalMs,
+            baseIntervalMs: baseIntervalMs,
+            currentIntervalMs: baseIntervalMs,
+            consecutiveErrors: 0,
+            lastSyncAt: null,
             url: config.url,
             getParams: config.getParams || function() { return {}; },
             onResult: config.onResult,
@@ -82,7 +102,35 @@
 
         function scheduleNext(delay) {
             clearTimer();
-            state.timer = setTimeout(runPoll, delay == null ? state.intervalMs : delay);
+            state.timer = setTimeout(runPoll, delay == null ? state.currentIntervalMs : delay);
+        }
+
+        function recordSuccess() {
+            state.consecutiveErrors = 0;
+            state.currentIntervalMs = state.baseIntervalMs;
+            state.intervalMs = state.currentIntervalMs;
+            state.lastSyncAt = new Date().toISOString();
+            dispatchSyncStatus({
+                ok: true,
+                lastSyncAt: state.lastSyncAt,
+                error: null,
+                intervalMs: state.currentIntervalMs,
+                consecutiveErrors: 0,
+            });
+        }
+
+        function recordError(errorMessage) {
+            state.consecutiveErrors += 1;
+            var factor = Math.pow(2, state.consecutiveErrors);
+            state.currentIntervalMs = Math.min(MAX_BACKOFF_MS, state.baseIntervalMs * factor);
+            state.intervalMs = state.currentIntervalMs;
+            dispatchSyncStatus({
+                ok: false,
+                lastSyncAt: state.lastSyncAt,
+                error: errorMessage || 'Ошибка синхронизации',
+                intervalMs: state.currentIntervalMs,
+                consecutiveErrors: state.consecutiveErrors,
+            });
         }
 
         function runPoll() {
@@ -98,20 +146,24 @@
             fetchJson(appendQuery(state.url, params))
                 .then(function(result) {
                     if (!result || !result.success) {
-                        if (result && result.message && typeof console !== 'undefined' && console.warn) {
-                            console.warn('IasRealtimeSync: poll rejected', result.message);
+                        var rejectMsg = (result && result.message) ? String(result.message) : 'Сервер отклонил запрос синхронизации';
+                        if (typeof console !== 'undefined' && console.warn) {
+                            console.warn('IasRealtimeSync: poll rejected', rejectMsg);
                         }
+                        recordError(rejectMsg);
                         return;
                     }
                     if (result.version) {
                         state.version = result.version;
                     }
+                    recordSuccess();
                     state.onResult(result, state);
                 })
                 .catch(function(err) {
                     if (typeof console !== 'undefined' && console.warn) {
                         console.warn('IasRealtimeSync: poll failed', err);
                     }
+                    recordError((err && err.message) ? String(err.message) : 'Ошибка сети');
                 })
                 .finally(function() {
                     scheduleNext();
@@ -514,6 +566,15 @@
     }
 
     document.addEventListener('visibilitychange', function() {
+        if (!isPageVisible()) {
+            return;
+        }
+        polls.forEach(function(poll) {
+            poll.refreshNow();
+        });
+    });
+
+    window.addEventListener('online', function() {
         if (!isPageVisible()) {
             return;
         }

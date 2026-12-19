@@ -66,12 +66,13 @@ class LicenseAttachmentService
             if ($currentCount + $uploaded >= $maxFiles) {
                 break;
             }
-            $ext = strtolower((string) $file->extension);
-            if (!in_array($ext, $allowed, true)) {
-                $errors[] = $file->name . ': недопустимый тип файла';
+            $check = DeskAttachments::validateUploadedFile($file, $allowed);
+            if (!$check['valid']) {
+                $errors[] = $file->name . ': ' . ($check['error'] ?? 'недопустимый файл');
                 continue;
             }
-            $fileName = time() . '_' . uniqid('', true) . '_' . $file->baseName . '.' . $file->extension;
+            $ext = (string) $check['ext'];
+            $fileName = DeskAttachments::generateSafeStorageFilename($ext);
             $relativePath = DeskAttachments::buildStoragePath('licenses', $fileName);
             $fullPath = DeskAttachments::resolveStoragePath($relativePath);
             if (!$file->saveAs($fullPath)) {
@@ -80,9 +81,9 @@ class LicenseAttachmentService
             }
             $att = new DeskAttachments();
             $att->storage_path = $relativePath;
-            $att->original_name = $file->baseName . '.' . $file->extension;
-            $att->file_extension = $file->extension;
-            $att->mime_type = $file->type;
+            $att->original_name = DeskAttachments::sanitizeOriginalName((string) $file->baseName, $ext);
+            $att->file_extension = $ext;
+            $att->mime_type = (string) $check['mime'];
             $att->size_bytes = (int) $file->size;
             $att->uploaded_by = Yii::$app->user->isGuest ? null : (int) Yii::$app->user->id;
             $att->uploaded_at = date('Y-m-d H:i:s');

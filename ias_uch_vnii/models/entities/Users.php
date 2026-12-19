@@ -27,8 +27,14 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
     /** @var string Подтверждение пароля (форма профиля) */
     public $password_confirm;
 
-    /** @var int|null ID роли для формы (одна роль) */
-    public $role_id;
+    /** @var int|string|null Кэш ID роли для формы (ленивая загрузка) */
+    private $_roleId = null;
+
+    /** @var bool Инициализирован ли role_id */
+    private bool $_roleIdLoaded = false;
+
+    /** @var string[]|null In-memory кэш кодов активных ролей пользователя */
+    private ?array $_roleCodesCache = null;
 
     public static function tableName()
     {
@@ -237,20 +243,55 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
 
     private function hasRoleCode(string $code): bool
     {
-        $codes = Roles::find()
-            ->select('role_code')
-            ->innerJoin('user_roles', 'user_roles.role_id = roles.id')
-            ->where(['user_roles.user_id' => $this->id, 'user_roles.is_active' => true])
-            ->andWhere(['user_roles.revoked_at' => null])
-            ->column();
-        return in_array($code, $codes, true);
+        if ($this->_roleCodesCache === null) {
+            if ($this->id === null) {
+                return false;
+            }
+            if ($this->isRelationPopulated('roles')) {
+                $this->_roleCodesCache = array_values(array_map(
+                    static fn ($role): string => (string) $role->role_code,
+                    $this->roles
+                ));
+            } else {
+                $this->_roleCodesCache = Roles::find()
+                    ->select('role_code')
+                    ->innerJoin('user_roles', 'user_roles.role_id = roles.id')
+                    ->where(['user_roles.user_id' => $this->id, 'user_roles.is_active' => true])
+                    ->andWhere(['user_roles.revoked_at' => null])
+                    ->column();
+            }
+        }
+
+        return in_array($code, $this->_roleCodesCache, true);
     }
 
     // ---------- IdentityInterface ----------
 
+    /**
+     * Базовый запрос для активных, не удалённых и незаблокированных пользователей.
+     *
+     * @return \yii\db\ActiveQuery
+     */
+    private static function findActiveUnlockedQuery()
+    {
+        return static::find()
+            ->andWhere([
+                'is_active' => true,
+                'is_deleted' => false,
+                'is_locked' => false,
+            ])
+            ->andWhere([
+                'or',
+                ['lock_until' => null],
+                ['<=', 'lock_until', new \yii\db\Expression('NOW()')],
+            ]);
+    }
+
     public static function findIdentity($id)
     {
-        return static::findOne(['id' => $id]);
+        return static::findActiveUnlockedQuery()
+            ->andWhere(['id' => $id])
+            ->one();
     }
 
     public static function findIdentityByAccessToken($token, $type = null)
@@ -275,16 +316,69 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
 
     public static function findByUsername($username)
     {
-        return static::find()
+        return static::findActiveUnlockedQuery()
             ->andWhere(['or', ['username' => $username], ['email' => $username]])
-            ->andWhere(['is_active' => true])
-            ->andWhere(['is_deleted' => false])
             ->one();
     }
 
     public static function findByEmail($email)
     {
-        return static::findOne(['email' => $email, 'is_active' => true, 'is_deleted' => false]);
+        return static::findActiveUnlockedQuery()
+            ->andWhere(['email' => $email])
+            ->one();
+    }
+
+    /**
+     * Зафиксировать неудачную попытку входа и временно заблокировать учётную запись при превышении порога.
+     */
+    public function recordFailedLogin(int $maxAttempts = 5, int $lockMinutes = 15): void
+    {
+        if ($this->id === null) {
+            return;
+        }
+
+        $maxAttempts = max(1, $maxAttempts);
+        $lockMinutes = max(1, $lockMinutes);
+
+        static::updateAll([
+            'failed_login_attempts' => new \yii\db\Expression('COALESCE(failed_login_attempts, 0) + 1'),
+            'lock_until' => new \yii\db\Expression(
+                "CASE WHEN COALESCE(failed_login_attempts, 0) + 1 >= :maxAttempts THEN NOW() + (:lockMinutes * INTERVAL '1 minute') ELSE lock_until END",
+                [':maxAttempts' => $maxAttempts, ':lockMinutes' => $lockMinutes]
+            ),
+        ], ['id' => $this->id]);
+
+        $attempts = max(0, (int) $this->failed_login_attempts) + 1;
+        $this->failed_login_attempts = $attempts;
+        if ($attempts >= $maxAttempts) {
+            $this->lock_until = date('c', time() + ($lockMinutes * 60));
+        }
+    }
+
+    /**
+     * Сбросить счётчик неудачных попыток входа и снять временную блокировку после успешного входа.
+     */
+    public function resetFailedLogins(): void
+    {
+        if ($this->id === null) {
+            return;
+        }
+
+        $updates = [
+            'failed_login_attempts' => 0,
+            'lock_until' => null,
+        ];
+        if ($this->hasAttribute('last_login_at')) {
+            $updates['last_login_at'] = new \yii\db\Expression('NOW()');
+        }
+
+        static::updateAll($updates, ['id' => $this->id]);
+
+        $this->failed_login_attempts = 0;
+        $this->lock_until = null;
+        if ($this->hasAttribute('last_login_at')) {
+            $this->last_login_at = date('c');
+        }
     }
 
     public function validatePassword($password)
@@ -325,6 +419,9 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
         }
         if (!empty($this->password_plain)) {
             $this->setPassword($this->password_plain);
+            if ($this->hasAttribute('password_changed_at')) {
+                $this->password_changed_at = date('Y-m-d H:i:s');
+            }
             $this->password_plain = null;
         }
         return true;
@@ -333,8 +430,13 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
     public function afterSave($insert, $changedAttributes)
     {
         parent::afterSave($insert, $changedAttributes);
-        if ($this->role_id !== null && $this->role_id !== '') {
-            $this->assignRole((int) $this->role_id);
+        if (
+            $this->scenario !== 'ownProfile'
+            && $this->_roleIdLoaded
+            && $this->_roleId !== null
+            && $this->_roleId !== ''
+        ) {
+            $this->assignRole((int) $this->_roleId);
         }
 
         $syncKeys = ['full_name', 'position', 'department', 'phone', 'room', 'is_active', 'is_deleted'];
@@ -359,7 +461,37 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
     public function afterFind()
     {
         parent::afterFind();
-        $this->role_id = $this->getRoleIdForForm();
+        $this->_roleId = null;
+        $this->_roleIdLoaded = false;
+        $this->_roleCodesCache = null;
+    }
+
+    /**
+     * Ленивое получение ID роли для форм без лишних SQL-запросов в afterFind().
+     *
+     * @return int|string|null
+     */
+    public function getRole_id()
+    {
+        if (!$this->_roleIdLoaded) {
+            $this->_roleIdLoaded = true;
+            if (!$this->isNewRecord && $this->id !== null) {
+                $this->_roleId = $this->getRoleIdForForm();
+            }
+        }
+
+        return $this->_roleId;
+    }
+
+    /**
+     * Установка ID роли (из формы или поисковой модели).
+     *
+     * @param int|string|null $value
+     */
+    public function setRole_id($value): void
+    {
+        $this->_roleId = $value;
+        $this->_roleIdLoaded = true;
     }
 
     public function getUsername()
@@ -503,6 +635,9 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
             ->andWhere(['revoked_at' => null])
             ->one();
         if ($existing) {
+            $this->_roleId = $roleId;
+            $this->_roleIdLoaded = true;
+            $this->_roleCodesCache = null;
             return true;
         }
         UserRoles::updateAll(['revoked_at' => date('Y-m-d H:i:s'), 'is_active' => false], ['user_id' => $this->id]);
@@ -510,7 +645,15 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
         $ur->user_id = $this->id;
         $ur->role_id = $roleId;
         $ur->assigned_at = date('Y-m-d H:i:s');
-        return $ur->save(false);
+        $saved = $ur->save(false);
+        $this->_roleCodesCache = null;
+        $this->_roleId = $roleId;
+        $this->_roleIdLoaded = true;
+        if ($this->isRelationPopulated('roles')) {
+            unset($this->roles);
+        }
+
+        return $saved;
     }
 
     /**
@@ -518,6 +661,9 @@ class Users extends \yii\db\ActiveRecord implements IdentityInterface
      */
     public function getRoleIdForForm(): ?int
     {
+        if ($this->isRelationPopulated('roles')) {
+            return !empty($this->roles) ? (int) $this->roles[0]->id : null;
+        }
         $ids = $this->getActiveRoleIds();
         return $ids ? (int) $ids[0] : null;
     }

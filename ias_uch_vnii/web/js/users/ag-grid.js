@@ -18,12 +18,18 @@
     }
 
     function escapeHtml(text) {
+        if (typeof window.escapeHtml === 'function') {
+            return window.escapeHtml(text);
+        }
         if (text == null) {
             return '';
         }
-        var div = document.createElement('div');
-        div.textContent = String(text);
-        return div.innerHTML;
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function fullNameRenderer(params) {
@@ -32,7 +38,7 @@
         }
         var name = params.value || '—';
         return '<button type="button" class="users-grid-link" data-users-view="'
-            + params.data.id + '" title="Открыть карточку">'
+            + escapeHtml(params.data.id) + '" title="Открыть карточку">'
             + escapeHtml(name) + '</button>';
     }
 
@@ -60,8 +66,8 @@
         if (!params.data || !params.data.id) {
             return '';
         }
-        var id = params.data.id;
-        var deleteHref = buildUrl(params.context.deleteUrl, id);
+        var id = escapeHtml(params.data.id);
+        var deleteHref = escapeHtml(buildUrl(params.context.deleteUrl, params.data.id));
 
         return ''
             + '<div class="ag-actions">'
@@ -118,7 +124,7 @@
                         cls += ' users-role-badge--other';
                     }
                     var text = roleName || '—';
-                    return '<span class="' + cls + '">' + text + '</span>';
+                    return '<span class="' + cls + '">' + escapeHtml(text) + '</span>';
                 },
             },
             {

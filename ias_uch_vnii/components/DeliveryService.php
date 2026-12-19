@@ -86,8 +86,9 @@ class DeliveryService
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
+            Yii::error('DeliveryService::saveLine failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => $e->getMessage()];
+            return ['success' => false, 'message' => 'Не удалось сохранить строку поставки.'];
         }
 
         return [
@@ -135,11 +136,14 @@ class DeliveryService
     /**
      * @return array{success: bool, message: string, applied?: int, errors?: string[]}
      */
-    public function applyBulkSerials(int $lineId, string $text, string $mode = 'seq'): array
+    public function applyBulkSerials(int $lineId, string $text, string $mode = 'seq', ?int $deliveryId = null): array
     {
         $line = EquipmentDeliveryLine::findOne($lineId);
         if (!$line || !$line->delivery) {
             return ['success' => false, 'message' => 'Строка не найдена.'];
+        }
+        if ($deliveryId !== null && (int) $line->delivery_id !== $deliveryId) {
+            return ['success' => false, 'message' => 'Строка не принадлежит указанной поставке.'];
         }
 
         $lines = $this->parseBulkLines($text);
@@ -184,8 +188,9 @@ class DeliveryService
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
+            Yii::error('DeliveryService::applyBulkSerials failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => $e->getMessage()];
+            return ['success' => false, 'message' => 'Не удалось применить серийные номера.'];
         }
 
         $message = "Серийные номера: обновлено {$applied}.";
@@ -253,8 +258,9 @@ class DeliveryService
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
+            Yii::error('DeliveryService::applyBulkInventory failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => $e->getMessage()];
+            return ['success' => false, 'message' => 'Не удалось применить инвентарные номера.'];
         }
 
         $message = "Инвентарные номера: обновлено {$applied}.";
@@ -354,44 +360,58 @@ class DeliveryService
      */
     public function postDelivery(EquipmentDelivery $delivery): array
     {
-        if (!$delivery->isDraft()) {
-            return ['success' => false, 'message' => 'Поставка уже проведена.'];
-        }
-
-        $lines = EquipmentDeliveryLine::find()->where(['delivery_id' => $delivery->id])->all();
-        if ($lines === []) {
-            return ['success' => false, 'message' => 'Добавьте хотя бы одну строку с техникой.'];
-        }
-
-        $warehouseByLine = [];
-        foreach ($lines as $line) {
-            if (!$line->warehouse_location_id) {
-                return [
-                    'success' => false,
-                    'message' => 'Укажите склад для каждой строки («' . $line->name . '»).',
-                ];
-            }
-            if (!isset($warehouseByLine[$line->warehouse_location_id])) {
-                $warehouse = Location::findOne([
-                    'id' => $line->warehouse_location_id,
-                    'location_type' => 'склад',
-                    'is_archived' => false,
-                ]);
-                if (!$warehouse) {
-                    return [
-                        'success' => false,
-                        'message' => 'Склад строки «' . $line->name . '» не найден или не является складом.',
-                    ];
-                }
-                $warehouseByLine[$line->warehouse_location_id] = $warehouse;
-            }
-            $this->syncUnitsForLine($line);
-        }
-
         $created = 0;
         $errors = [];
         $transaction = Yii::$app->db->beginTransaction();
         try {
+            $lockedStatus = Yii::$app->db->createCommand(
+                'SELECT status FROM {{%equipment_deliveries}} WHERE id = :id FOR UPDATE',
+                [':id' => (int) $delivery->id]
+            )->queryScalar();
+
+            if ($lockedStatus === false) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Поставка не найдена.'];
+            }
+            if ((string) $lockedStatus !== EquipmentDelivery::STATUS_DRAFT) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Поставка уже проведена.'];
+            }
+            $delivery->status = (string) $lockedStatus;
+
+            $lines = EquipmentDeliveryLine::find()->where(['delivery_id' => $delivery->id])->all();
+            if ($lines === []) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Добавьте хотя бы одну строку с техникой.'];
+            }
+
+            $warehouseByLine = [];
+            foreach ($lines as $line) {
+                if (!$line->warehouse_location_id) {
+                    $transaction->rollBack();
+                    return [
+                        'success' => false,
+                        'message' => 'Укажите склад для каждой строки («' . $line->name . '»).',
+                    ];
+                }
+                if (!isset($warehouseByLine[$line->warehouse_location_id])) {
+                    $warehouse = Location::findOne([
+                        'id' => $line->warehouse_location_id,
+                        'location_type' => 'склад',
+                        'is_archived' => false,
+                    ]);
+                    if (!$warehouse) {
+                        $transaction->rollBack();
+                        return [
+                            'success' => false,
+                            'message' => 'Склад строки «' . $line->name . '» не найден или не является складом.',
+                        ];
+                    }
+                    $warehouseByLine[$line->warehouse_location_id] = $warehouse;
+                }
+                $this->syncUnitsForLine($line);
+            }
+
             $units = EquipmentDeliveryUnit::find()
                 ->alias('u')
                 ->innerJoin(['l' => EquipmentDeliveryLine::tableName()], 'l.id = u.line_id')
@@ -474,9 +494,12 @@ class DeliveryService
 
             $transaction->commit();
         } catch (\Throwable $e) {
-            $transaction->rollBack();
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            Yii::error('DeliveryService::postDelivery failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => $e->getMessage()];
+            return ['success' => false, 'message' => 'Не удалось провести поставку.'];
         }
 
         $message = "Поставка проведена. Создано единиц техники: {$created}.";
@@ -702,12 +725,13 @@ class DeliveryService
             if ($currentCount + $uploaded >= $maxFiles) {
                 break;
             }
-            $ext = strtolower((string) $file->extension);
-            if (!in_array($ext, $allowed, true)) {
-                $errors[] = $file->name . ': недопустимый тип файла';
+            $check = DeskAttachments::validateUploadedFile($file, $allowed);
+            if (!$check['valid']) {
+                $errors[] = $file->name . ': ' . ($check['error'] ?? 'недопустимый файл');
                 continue;
             }
-            $fileName = time() . '_' . uniqid('', true) . '_' . $file->baseName . '.' . $file->extension;
+            $ext = (string) $check['ext'];
+            $fileName = DeskAttachments::generateSafeStorageFilename($ext);
             $relativePath = DeskAttachments::buildStoragePath('deliveries', $fileName);
             $fullPath = DeskAttachments::resolveStoragePath($relativePath);
             if (!$file->saveAs($fullPath)) {
@@ -716,9 +740,9 @@ class DeliveryService
             }
             $att = new DeskAttachments();
             $att->storage_path = $relativePath;
-            $att->original_name = $file->baseName . '.' . $file->extension;
-            $att->file_extension = $file->extension;
-            $att->mime_type = $file->type;
+            $att->original_name = DeskAttachments::sanitizeOriginalName((string) $file->baseName, $ext);
+            $att->file_extension = $ext;
+            $att->mime_type = (string) $check['mime'];
             $att->size_bytes = (int) $file->size;
             $att->uploaded_by = Yii::$app->user->isGuest ? null : (int) Yii::$app->user->id;
             $att->uploaded_at = date('Y-m-d H:i:s');

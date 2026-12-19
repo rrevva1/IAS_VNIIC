@@ -20,10 +20,15 @@ class AppAsset extends AssetBundle
     public $basePath = '@webroot';
     public $baseUrl = '@web';
     public $css = [
+        'vendor/fontawesome/css/all.min.css',
         'css/common/typography.css',
         'css/common/site.css',
+        'css/common/tokens.css',
+        'css/common/theme-corporate.css',
     ];
     public $js = [
+        'js/common/escape.js',
+        'js/common/ui-prefs.js',
     ];
     public $depends = [
         'yii\web\YiiAsset',

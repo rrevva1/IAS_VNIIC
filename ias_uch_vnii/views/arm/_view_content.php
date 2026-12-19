@@ -317,10 +317,83 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
         <h2 id="arm-view-config-title" class="arm-view-section__title">Конфигурация</h2>
         <div class="arm-view-card">
             <div class="arm-view-specs">
-                <?php foreach ($visibleChars as $spec): ?>
+                <?php foreach ($visibleChars as $specKey => $spec): ?>
                 <div class="arm-view-spec">
                     <span class="arm-view-spec__label"><?= Html::encode($spec['label']) ?></span>
+                    <?php if ($specKey === 'printer_password'): ?>
+                    <span class="arm-view-spec__value d-inline-flex align-items-center flex-wrap gap-2">
+                        <span class="arm-secret-value" data-masked="••••••••">••••••••</span>
+                        <?php if ($isAdmin): ?>
+                            <?php
+                            $revealUrl = Url::to(['/arm/reveal-secret', 'id' => (int) $model->id]);
+                            $csrfParam = Yii::$app->request->csrfParam;
+                            $csrfToken = Yii::$app->request->getCsrfToken();
+                            $revealOnClick = <<<'JS'
+(function(btn){
+    var wrap = btn.closest('.arm-view-spec__value');
+    var valEl = wrap ? wrap.querySelector('.arm-secret-value') : null;
+    if (!valEl) return;
+    if (btn.dataset.revealed === '1') {
+        if (btn._hideTimer) { clearTimeout(btn._hideTimer); btn._hideTimer = null; }
+        valEl.textContent = '••••••••';
+        btn.dataset.revealed = '0';
+        btn.textContent = 'Показать (с записью в аудит)';
+        return;
+    }
+    var url = btn.getAttribute('data-reveal-url') || '';
+    var csrfMetaParam = document.querySelector('meta[name="csrf-param"]');
+    var csrfMetaToken = document.querySelector('meta[name="csrf-token"]');
+    var csrfParam = (csrfMetaParam && csrfMetaParam.content) || btn.getAttribute('data-csrf-param') || '_csrf';
+    var csrfToken = (csrfMetaToken && csrfMetaToken.content) || btn.getAttribute('data-csrf-token') || '';
+    btn.disabled = true;
+    fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: encodeURIComponent(csrfParam) + '=' + encodeURIComponent(csrfToken)
+    })
+    .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
+    .then(function(data){
+        if (!data || !data.success || typeof data.value !== 'string') {
+            alert((data && data.message) || 'Не удалось получить пароль.');
+            return;
+        }
+        valEl.textContent = data.value;
+        btn.dataset.revealed = '1';
+        btn.textContent = 'Скрыть';
+        if (btn._hideTimer) { clearTimeout(btn._hideTimer); }
+        btn._hideTimer = setTimeout(function(){
+            valEl.textContent = '••••••••';
+            btn.dataset.revealed = '0';
+            btn.textContent = 'Показать (с записью в аудит)';
+            btn._hideTimer = null;
+        }, 30000);
+    })
+    .catch(function(){
+        alert('Не удалось получить пароль.');
+    })
+    .finally(function(){
+        btn.disabled = false;
+    });
+})(this);
+JS;
+                            ?>
+                            <?= Html::button('Показать (с записью в аудит)', [
+                                'type' => 'button',
+                                'class' => 'btn btn-sm btn-outline-secondary',
+                                'data-reveal-url' => $revealUrl,
+                                'data-csrf-param' => $csrfParam,
+                                'data-csrf-token' => $csrfToken,
+                                'onclick' => preg_replace('/\s+/', ' ', trim($revealOnClick)),
+                            ]) ?>
+                        <?php endif; ?>
+                    </span>
+                    <?php else: ?>
                     <span class="arm-view-spec__value"><?= nl2br(Html::encode($spec['value'])) ?></span>
+                    <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
             </div>

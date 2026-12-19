@@ -147,7 +147,7 @@ class DashboardAttentionService
         $today = date('Y-m-d');
         $query = License::find()
             ->alias('l')
-            ->innerJoinWith(['software s'], false)
+            ->innerJoinWith(['software s'])
             ->where(['l.is_perpetual' => false])
             ->andWhere(['not', ['l.valid_until' => null]])
             ->andWhere(['<', 'l.valid_until', $today])
@@ -185,7 +185,7 @@ class DashboardAttentionService
 
         $query = License::find()
             ->alias('l')
-            ->innerJoinWith(['software s'], false)
+            ->innerJoinWith(['software s'])
             ->where(['l.is_perpetual' => false])
             ->andWhere(['not', ['l.valid_until' => null]])
             ->andWhere(['>=', 'l.valid_until', $today])
@@ -481,6 +481,7 @@ class DashboardAttentionService
         }
 
         $query = Tasks::find()
+            ->with(['status'])
             ->where(['status_id' => (int) $statusId])
             ->orderBy(['created_at' => SORT_DESC, 'id' => SORT_DESC]);
 
@@ -636,7 +637,7 @@ class DashboardAttentionService
     {
         $query = UserEquipmentCard::find()
             ->alias('c')
-            ->innerJoinWith(['user u'], false)
+            ->innerJoinWith(['user u'])
             ->where(['c.is_signed' => false])
             ->orderBy(['u.full_name' => SORT_ASC]);
 

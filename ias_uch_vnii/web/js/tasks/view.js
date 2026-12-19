@@ -210,10 +210,19 @@ function showTasksViewNotification(message, type) {
             break;
     }
 
-    var $notification = $('<div class="alert ' + alertClass + ' alert-dismissible fade show" role="alert" style="position: fixed; top: 20px; right: 20px; z-index: 10060; min-width: 300px;">' +
-        '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>' +
-        message +
-        '</div>');
+    var $notification = $('<div></div>')
+        .addClass('alert ' + alertClass + ' alert-dismissible fade show')
+        .attr('role', 'alert')
+        .css({
+            position: 'fixed',
+            top: '20px',
+            right: '20px',
+            zIndex: 10060,
+            minWidth: '300px',
+        });
+    var $closeBtn = $('<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>');
+    var $messageSpan = $('<span></span>').text(message == null ? '' : String(message));
+    $notification.append($closeBtn, $messageSpan);
 
     $('body').append($notification);
 

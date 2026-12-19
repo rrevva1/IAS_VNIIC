@@ -2,9 +2,13 @@
 
 namespace app\controllers;
 
+use app\components\AuditLog;
 use app\components\UserEquipmentCardService;
+use app\models\entities\Equipment;
 use app\models\entities\UserEquipmentCard;
 use Yii;
+use yii\db\Expression;
+use yii\db\Query;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\web\Controller;
@@ -65,25 +69,26 @@ class UserEquipmentCardsController extends Controller
             $limit = max(1, min(50000, $limit));
             $offset = max(0, $offset);
 
-            $query = $this->buildCardsQuery($tab, $q, $sortModel);
-            $pageUserIds = (clone $query)
-                ->select('c.user_id')
-                ->limit($limit)
-                ->offset($offset)
-                ->column();
-            foreach (array_unique(array_map('intval', $pageUserIds)) as $userId) {
-                UserEquipmentCardService::ensureCardForUser($userId);
-            }
+            // Однократная пакетная проверка/досоздание отсутствующих карточек (0 записей, если все уже созданы).
+            UserEquipmentCardService::ensureMissingCardsBatch();
 
             $query = $this->buildCardsQuery($tab, $q, $sortModel);
             $total = (int) (clone $query)->count('c.id');
             $models = $query->limit($limit)->offset($offset)->all();
+
+            $pageUserIds = array_map(static fn(UserEquipmentCard $card): int => (int) $card->user_id, $models);
+            $equipmentSummary = UserEquipmentCardService::getEquipmentSummaryBatch($pageUserIds);
+
             $rows = [];
             foreach ($models as $card) {
+                $uid = (int) $card->user_id;
+                $summary = $equipmentSummary[$uid] ?? ['equipment_count' => 0, 'location_name' => '—'];
                 $rows[] = [
                     'id' => (int) $card->id,
-                    'user_id' => (int) $card->user_id,
+                    'user_id' => $uid,
                     'user_name' => $card->user ? (string) $card->user->getDisplayName() : '—',
+                    'location_name' => $summary['location_name'],
+                    'equipment_count' => $summary['equipment_count'],
                     'version_no' => (int) $card->version_no,
                     'is_signed' => (bool) $card->is_signed,
                     'signed_by_admin' => $card->signedByAdmin ? (string) $card->signedByAdmin->getDisplayName() : '—',
@@ -102,8 +107,15 @@ class UserEquipmentCardsController extends Controller
     {
         $query = UserEquipmentCard::find()
             ->alias('c')
-            ->with(['user', 'signedByAdmin'])
-            ->joinWith(['user u', 'signedByAdmin sba']);
+            ->joinWith(['user u', 'signedByAdmin sba'])
+            ->andWhere([
+                'exists',
+                (new Query())
+                    ->select(new Expression('1'))
+                    ->from(['eq_active' => Equipment::tableName()])
+                    ->where('eq_active.responsible_user_id = c.user_id')
+                    ->andWhere(['eq_active.is_deleted' => false, 'eq_active.is_archived' => false]),
+            ]);
 
         if ($tab === 'unsigned') {
             $query->andWhere(['c.is_signed' => false]);
@@ -206,13 +218,32 @@ class UserEquipmentCardsController extends Controller
             return $this->redirect(['index']);
         }
 
+        UserEquipmentCardService::ensureCardForUser($userId);
+
         $tmpFile = tempnam(sys_get_temp_dir(), 'card_');
+        if ($tmpFile === false) {
+            throw new \RuntimeException('Не удалось создать временный файл карточки.');
+        }
         $docxPath = $tmpFile . '.docx';
         @unlink($tmpFile);
 
-        $this->createDocxFile($docxPath, $data);
+        try {
+            $this->createDocxFile($docxPath, $data);
+        } catch (\Throwable $e) {
+            if (is_file($docxPath)) {
+                @unlink($docxPath);
+            }
+            throw $e;
+        }
 
-        return Yii::$app->response->sendFile(
+        $response = Yii::$app->response;
+        $response->on(Response::EVENT_AFTER_SEND, static function () use ($docxPath): void {
+            if (is_file($docxPath)) {
+                @unlink($docxPath);
+            }
+        });
+
+        return $response->sendFile(
             $docxPath,
             'equipment_card_user_' . $userId . '.docx',
             ['mimeType' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'inline' => false]
@@ -234,17 +265,96 @@ class UserEquipmentCardsController extends Controller
             return $this->redirect(['arm/index']);
         }
 
-        $card = UserEquipmentCard::findOne($id);
-        if (!$card) {
-            if ($isAjax) {
-                return ['success' => false, 'message' => 'Карточка не найдена.'];
+        $postedVersion = Yii::$app->request->post('version_no');
+        $transaction = Yii::$app->db->beginTransaction();
+        try {
+            $lockedRow = Yii::$app->db->createCommand(
+                'SELECT id, user_id, version_no, is_signed, last_snapshot_hash FROM {{%user_equipment_cards}} WHERE id = :id FOR UPDATE',
+                [':id' => $id]
+            )->queryOne();
+
+            if ($lockedRow === false) {
+                $transaction->rollBack();
+                if ($isAjax) {
+                    Yii::$app->response->statusCode = 404;
+                    return ['success' => false, 'message' => 'Карточка не найдена.'];
+                }
+                throw new NotFoundHttpException('Карточка не найдена.');
             }
-            throw new NotFoundHttpException('Карточка не найдена.');
+
+            $card = UserEquipmentCard::findOne($id);
+            if ($card === null) {
+                $transaction->rollBack();
+                if ($isAjax) {
+                    Yii::$app->response->statusCode = 404;
+                    return ['success' => false, 'message' => 'Карточка не найдена.'];
+                }
+                throw new NotFoundHttpException('Карточка не найдена.');
+            }
+
+            if ($postedVersion !== null && $postedVersion !== '' && (int) $postedVersion !== (int) $card->version_no) {
+                $transaction->rollBack();
+                $msg = 'Версия карточки устарела. Обновите страницу и скачайте актуальную карточку перед подписанием.';
+                if ($isAjax) {
+                    Yii::$app->response->statusCode = 409;
+                    return ['success' => false, 'message' => $msg];
+                }
+                Yii::$app->session->setFlash('warning', $msg);
+                return $this->redirect(['index']);
+            }
+
+            $hasEquipment = Equipment::find()
+                ->where(['responsible_user_id' => (int) $card->user_id, 'is_deleted' => false, 'is_archived' => false])
+                ->exists();
+            if (!$hasEquipment) {
+                $transaction->rollBack();
+                $msg = 'У пользователя нет закреплённой техники для подписания карточки.';
+                if ($isAjax) {
+                    Yii::$app->response->statusCode = 409;
+                    return ['success' => false, 'message' => $msg];
+                }
+                Yii::$app->session->setFlash('warning', $msg);
+                return $this->redirect(['index']);
+            }
+
+            $currentHash = UserEquipmentCardService::buildSnapshotHash((int) $card->user_id);
+            if ((string) ($card->last_snapshot_hash ?? '') !== $currentHash) {
+                $transaction->rollBack();
+                $msg = 'Состав закреплённой техники изменился. Обновите страницу и скачайте актуальную карточку перед подписанием.';
+                if ($isAjax) {
+                    Yii::$app->response->statusCode = 409;
+                    return ['success' => false, 'message' => $msg];
+                }
+                Yii::$app->session->setFlash('warning', $msg);
+                return $this->redirect(['index']);
+            }
+
+            $card->is_signed = true;
+            $card->signed_at = date('Y-m-d H:i:s');
+            $card->signed_by_admin_id = Yii::$app->user->id;
+            $card->save(false);
+
+            $transaction->commit();
+        } catch (NotFoundHttpException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($transaction->isActive) {
+                $transaction->rollBack();
+            }
+            Yii::error('UserEquipmentCardsController::actionMarkSigned failed: ' . $e->getMessage(), __METHOD__);
+            if ($isAjax) {
+                Yii::$app->response->statusCode = 500;
+                return ['success' => false, 'message' => 'Не удалось подтвердить подпись карточки.'];
+            }
+            Yii::$app->session->setFlash('error', 'Не удалось подтвердить подпись карточки.');
+            return $this->redirect(['index']);
         }
-        $card->is_signed = true;
-        $card->signed_at = date('Y-m-d H:i:s');
-        $card->signed_by_admin_id = Yii::$app->user->id;
-        $card->save(false);
+
+        AuditLog::log('card.sign', 'user_equipment_card', (int) $card->id, 'success', [
+            'user_id' => (int) $card->user_id,
+            'version_no' => (int) $card->version_no,
+            'snapshot_hash' => $currentHash,
+        ]);
 
         if ($isAjax) {
             return ['success' => true];
@@ -296,7 +406,12 @@ class UserEquipmentCardsController extends Controller
 
     private function xmlEscape(string $text): string
     {
-        return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $text);
+        if (!is_string($clean)) {
+            $clean = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text) ?? '';
+        }
+
+        return htmlspecialchars($clean, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
     private function replaceTemplateTableRows(string $documentXml, array $equipment): string
@@ -323,7 +438,14 @@ class UserEquipmentCardsController extends Controller
         }
 
         $newTable = $tableHeadAndHeaderRow . $rowsXml . $tableTail;
-        return preg_replace('/<w:tbl>.*?<\/w:tbl>/s', $newTable, $documentXml, 1) ?? $documentXml;
+        return preg_replace_callback(
+            '/<w:tbl>.*?<\/w:tbl>/s',
+            static function () use ($newTable): string {
+                return $newTable;
+            },
+            $documentXml,
+            1
+        ) ?? $documentXml;
     }
 
     private function buildTableRowXml(

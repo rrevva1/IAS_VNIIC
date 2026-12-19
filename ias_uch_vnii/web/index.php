@@ -1,11 +1,25 @@
 <?php
 
-// По умолчанию работаем в режиме разработки; параметры можно переопределить через env.
-$yiiEnv = getenv('YII_ENV') ?: 'dev';
+require_once __DIR__ . '/../config/local-env.php';
+
+// Fail-closed по умолчанию: prod и выключенный debug/display_errors.
+$yiiEnvRaw = getenv('YII_ENV');
+$yiiEnv = ($yiiEnvRaw !== false && trim((string) $yiiEnvRaw) !== '')
+    ? strtolower(trim((string) $yiiEnvRaw))
+    : 'prod';
+if (!in_array($yiiEnv, ['prod', 'dev', 'test'], true)) {
+    $yiiEnv = 'prod';
+}
+
 $yiiDebugRaw = getenv('YII_DEBUG');
 $yiiDebug = $yiiDebugRaw !== false
-    ? in_array(strtolower((string) $yiiDebugRaw), ['1', 'true', 'yes', 'on'], true)
-    : ($yiiEnv !== 'prod');
+    ? in_array(strtolower(trim((string) $yiiDebugRaw)), ['1', 'true', 'yes', 'on'], true)
+    : false;
+
+// В режиме prod отладка всегда запрещена.
+if ($yiiEnv === 'prod') {
+    $yiiDebug = false;
+}
 
 error_reporting($yiiDebug ? E_ALL : (E_ALL & ~E_NOTICE & ~E_DEPRECATED & ~E_STRICT));
 ini_set('display_errors', $yiiDebug ? '1' : '0');

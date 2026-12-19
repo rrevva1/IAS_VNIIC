@@ -4,6 +4,7 @@ namespace app\models\search;
 
 use app\models\dictionaries\DicWorkTaskStatus;
 use app\models\entities\WorkTask;
+use app\models\entities\WorkTaskComment;
 use app\models\entities\WorkTaskExecutor;
 use Yii;
 use yii\base\Model;
@@ -129,16 +130,15 @@ class WorkTaskSearch extends Model
     }
 
     /**
-     * Задачи для Kanban-доски (без пагинации, сгруппированы по коду статуса).
+     * Базовый отфильтрованный запрос доски задач (без eager loading, сортировки и лимита).
      *
-     * @return array{tasks: WorkTask[], byStatus: array<string, WorkTask[]>}
+     * @return \yii\db\ActiveQuery
      */
-    public function searchForBoard(array $params): array
+    private function createBoardFilteredQuery(array $params)
     {
         $query = WorkTask::find()
             ->alias('wt')
-            ->where(['wt.is_deleted' => false])
-            ->with(['status', 'executor', 'executors', 'creator', 'requestTask.requester']);
+            ->where(['wt.is_deleted' => false]);
 
         $this->applyRequestParams($params);
         if (!$this->validate()) {
@@ -160,6 +160,110 @@ class WorkTaskSearch extends Model
 
         $this->applyStatusFilter($query);
         $this->applyClosedPeriodFilter($query);
+
+        return $query;
+    }
+
+    /**
+     * Быстрая версия состояния доски через SQL-агрегаты по work_tasks, work_task_comments и work_task_executors.
+     *
+     * @return array{version: string, pending_review_count: int}
+     */
+    public function computeBoardFastPollState(array $params, bool $isManager, bool $hasCommentsTable): array
+    {
+        $query = $this->createBoardFilteredQuery($params);
+        $filter = $this->filter ?: 'active';
+
+        $select = [
+            'cnt' => new Expression('COUNT(wt.id)'),
+            'max_updated' => new Expression("COALESCE(MAX(wt.updated_at)::text, '')"),
+            'max_status_changed' => new Expression("COALESCE(MAX(wt.status_changed_at)::text, '')"),
+            'max_confirmed' => new Expression("COALESCE(MAX(wt.confirmed_at)::text, '')"),
+            'max_submitted' => new Expression("COALESCE(MAX(wt.submitted_at)::text, '')"),
+            'max_id' => new Expression('COALESCE(MAX(wt.id), 0)'),
+            'status_sum' => new Expression('COALESCE(SUM(wt.status_id), 0)'),
+        ];
+
+        $pendingId = null;
+        if ($isManager && $filter === 'active') {
+            $pendingId = DicWorkTaskStatus::resolveIdByCode(DicWorkTaskStatus::CODE_PENDING_REVIEW);
+            if ($pendingId !== null) {
+                $select['pending_review_count'] = new Expression(
+                    'COALESCE(SUM(CASE WHEN wt.status_id = :poll_pending_status_id THEN 1 ELSE 0 END), 0)'
+                );
+                $query->addParams([':poll_pending_status_id' => $pendingId]);
+            }
+        }
+
+        $wtAgg = $query
+            ->select($select)
+            ->orderBy(null)
+            ->limit(null)
+            ->offset(null)
+            ->createCommand()
+            ->queryOne();
+
+        $pendingReviewCount = ($isManager && $filter === 'active' && $pendingId !== null)
+            ? (int) ($wtAgg['pending_review_count'] ?? 0)
+            : 0;
+
+        $execAgg = (new Query())
+            ->select([
+                'cnt' => new Expression('COUNT(*)'),
+                'max_id' => new Expression('COALESCE(MAX(id), 0)'),
+                'max_created' => new Expression("COALESCE(MAX(created_at)::text, '')"),
+                'user_sum' => new Expression('COALESCE(SUM(user_id), 0)'),
+            ])
+            ->from(WorkTaskExecutor::tableName())
+            ->one();
+
+        $commentAgg = $hasCommentsTable
+            ? (new Query())
+                ->select([
+                    'cnt' => new Expression('COUNT(*)'),
+                    'max_id' => new Expression('COALESCE(MAX(id), 0)'),
+                    'max_created' => new Expression("COALESCE(MAX(created_at)::text, '')"),
+                ])
+                ->from(WorkTaskComment::tableName())
+                ->one()
+            : ['cnt' => 0, 'max_id' => 0, 'max_created' => ''];
+
+        $version = hash('sha256', implode('|', [
+            'board_fast_v1',
+            $filter,
+            (string) ($this->sort ?? ''),
+            (int) ($wtAgg['cnt'] ?? 0),
+            (string) ($wtAgg['max_updated'] ?? ''),
+            (string) ($wtAgg['max_status_changed'] ?? ''),
+            (string) ($wtAgg['max_confirmed'] ?? ''),
+            (string) ($wtAgg['max_submitted'] ?? ''),
+            (int) ($wtAgg['max_id'] ?? 0),
+            (int) ($wtAgg['status_sum'] ?? 0),
+            $pendingReviewCount,
+            (int) ($execAgg['cnt'] ?? 0),
+            (int) ($execAgg['max_id'] ?? 0),
+            (string) ($execAgg['max_created'] ?? ''),
+            (int) ($execAgg['user_sum'] ?? 0),
+            (int) ($commentAgg['cnt'] ?? 0),
+            (int) ($commentAgg['max_id'] ?? 0),
+            (string) ($commentAgg['max_created'] ?? ''),
+        ]));
+
+        return [
+            'version' => $version,
+            'pending_review_count' => $pendingReviewCount,
+        ];
+    }
+
+    /**
+     * Задачи для Kanban-доски (без пагинации, сгруппированы по коду статуса).
+     *
+     * @return array{tasks: WorkTask[], byStatus: array<string, WorkTask[]>}
+     */
+    public function searchForBoard(array $params): array
+    {
+        $query = $this->createBoardFilteredQuery($params)
+            ->with(['status', 'executor', 'executors', 'creator', 'requestTask.requester']);
 
         if (($this->filter ?: 'active') === 'done') {
             $query->with([

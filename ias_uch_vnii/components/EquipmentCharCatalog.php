@@ -95,7 +95,7 @@ class EquipmentCharCatalog
     public static function getDistinctEquipmentNames(): array
     {
         $db = Yii::$app->db;
-        if (!$db->getTableSchema('equipment', true)) {
+        if (!$db->getTableSchema('equipment', false)) {
             return [];
         }
 
@@ -136,7 +136,7 @@ class EquipmentCharCatalog
     public static function getDistinctInventoryNumbers(): array
     {
         $db = Yii::$app->db;
-        if (!$db->getTableSchema('equipment', true)) {
+        if (!$db->getTableSchema('equipment', false)) {
             return [];
         }
 
@@ -177,7 +177,7 @@ class EquipmentCharCatalog
     public static function getDistinctSuppliers(): array
     {
         $db = Yii::$app->db;
-        if (!$db->getTableSchema('equipment', true)) {
+        if (!$db->getTableSchema('equipment', false)) {
             return [];
         }
 
@@ -286,7 +286,7 @@ class EquipmentCharCatalog
     private static function fetchDistinctCharValues(array $partCharConditions, string $logContext): array
     {
         $db = Yii::$app->db;
-        if (!$db->getTableSchema('part_char_values', true)) {
+        if (!$db->getTableSchema('part_char_values', false)) {
             return [];
         }
 
@@ -327,7 +327,7 @@ class EquipmentCharCatalog
     public static function getDistinctDiskModels(): array
     {
         $db = Yii::$app->db;
-        if (!$db->getTableSchema('part_char_values', true)) {
+        if (!$db->getTableSchema('part_char_values', false)) {
             return [];
         }
 

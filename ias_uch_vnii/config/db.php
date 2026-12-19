@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/local-env.php';
+
 // Учётные данные БД читаются из переменных окружения (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
 // с резервным чтением из локального файла config/secrets-local.php (не отслеживается в Git).
 $secretsFile = __DIR__ . '/secrets-local.php';

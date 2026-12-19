@@ -56,7 +56,7 @@ $statusBadgeClass = $statusBadgeMap[$model->status] ?? 'arm-view-status--stock';
                                 </span>
                             </div>
                         </div>
-                        <h1 class="arm-view__title"><?= Html::encode($model->name) ?></h1>
+                        <h2 class="arm-view__title"><?= Html::encode($model->name) ?></h2>
                     </div>
                 </div>
             </header>
@@ -80,18 +80,22 @@ $statusBadgeClass = $statusBadgeMap[$model->status] ?? 'arm-view-status--stock';
                     'type' => 'button',
                     'id' => 'deliveryCardDeleteBtn',
                 ]) ?>
-                <?= Html::button('<i class="fas fa-check-double" aria-hidden="true"></i> Провести', [
-                    'class' => 'btn arm-tool-btn arm-view-btn arm-view-btn--edit',
-                    'type' => 'button',
-                    'id' => 'deliveryCardPostBtn',
-                ]) ?>
             <?php endif; ?>
             <?= Html::button('<i class="fas fa-save" aria-hidden="true"></i> Сохранить', [
-                'class' => 'btn arm-tool-btn arm-view-btn arm-view-btn--edit',
+                'class' => 'btn btn-outline-secondary arm-tool-btn arm-view-btn arm-view-btn--close',
                 'type' => 'submit',
                 'form' => 'delivery-header-form',
                 'id' => 'deliveryCardSaveHeaderBtn',
+                'title' => 'Сохранить изменения карточки поставки',
             ]) ?>
+            <?php if ($isDraft): ?>
+                <?= Html::button('<i class="fas fa-check-double" aria-hidden="true"></i> Провести поставку', [
+                    'class' => 'btn btn-primary arm-tool-btn arm-view-btn arm-view-btn--edit ms-auto',
+                    'type' => 'button',
+                    'id' => 'deliveryCardPostBtn',
+                    'title' => 'Необратимая операция: создать карточки техники на складах и провести поставку',
+                ]) ?>
+            <?php endif; ?>
         </div>
 
         <?php $form = ActiveForm::begin([
@@ -133,7 +137,7 @@ $statusBadgeClass = $statusBadgeMap[$model->status] ?? 'arm-view-status--stock';
                 </div>
                 <div class="delivery-units-card__tools">
                     <input type="search" class="form-control form-control-sm" id="deliveryUnitsSearch"
-                           placeholder="Поиск" autocomplete="off">
+                           placeholder="Поиск" aria-label="Поиск по единицам поставки" autocomplete="off">
                     <?= Html::button('Серийные', [
                         'class' => 'btn btn-outline-primary btn-sm arm-tool-btn',
                         'id' => 'deliveryBulkSerialBtn',

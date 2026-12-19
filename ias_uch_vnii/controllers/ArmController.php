@@ -21,8 +21,10 @@ use app\components\EquipmentCharCatalog;
 use app\components\EquipmentKitHelper;
 use app\components\EquipmentPartCharService;
 use app\components\EquipmentReplacementService;
+use app\components\EquipmentSecretService;
 use app\components\KitIssuanceService;
 use app\components\UserEquipmentCardService;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -30,6 +32,7 @@ use Yii;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
 use yii\helpers\ArrayHelper;
+use yii\helpers\FileHelper;
 use yii\web\Controller;
 use yii\web\Response;
 use yii\web\NotFoundHttpException;
@@ -43,27 +46,54 @@ use yii\web\UploadedFile;
  */
 class ArmController extends Controller
 {
+    private const IMPORT_MAX_SIZE_BYTES = 15728640; // 15 MB
+
     private EquipmentAttachmentService $equipmentAttachmentService;
+    private EquipmentSecretService $equipmentSecretService;
 
     public function init()
     {
         parent::init();
         $this->equipmentAttachmentService = new EquipmentAttachmentService();
+        $this->equipmentSecretService = new EquipmentSecretService();
     }
 
     public function behaviors()
     {
+        $adminOnly = [
+            'create',
+            'create-modal',
+            'delete',
+            'reassign',
+            'get-selected-info',
+            'system-blocks',
+            'user-primary-location',
+            'link-components',
+            'issue-kit',
+            'issue-kit-options',
+            'replace-options',
+            'export-xlsx',
+            'import-template-xlsx',
+            'import-preview',
+            'import-apply',
+            'reveal-secret',
+        ];
+
         return [
             'access' => [
                 'class' => AccessControl::class,
                 'rules' => [
                     [
-                        'actions' => ['create', 'create-modal', 'delete', 'reassign', 'get-selected-info', 'system-blocks', 'user-primary-location', 'link-components', 'issue-kit', 'issue-kit-options', 'replace-options', 'export-xlsx', 'import-template-xlsx', 'import-preview', 'import-apply'],
+                        'actions' => $adminOnly,
                         'allow' => true,
                         'roles' => ['@'],
                         'matchCallback' => function () {
                             return Yii::$app->user->identity && Yii::$app->user->identity->isAdministrator();
                         },
+                    ],
+                    [
+                        'actions' => $adminOnly,
+                        'allow' => false,
                     ],
                     [
                         'allow' => true,
@@ -93,6 +123,7 @@ class ArmController extends Controller
                     'import-apply' => ['POST'],
                     'upload-photo' => ['POST'],
                     'delete-photo' => ['POST'],
+                    'reveal-secret' => ['POST'],
                 ],
             ],
         ];
@@ -223,14 +254,15 @@ class ArmController extends Controller
 
             $total = (int) $dataProvider->getTotalCount();
             $models = $dataProvider->getModels();
-            $charsByEquipment = $this->loadPartCharValuesByEquipment(
-                array_map(function ($m) { return $m->id; }, $models)
-            );
-            $linksByParent = $this->loadLinkedComponents(
-                array_map(function ($m) { return (int) $m->id; }, $models)
+            $modelIds = array_map(static fn($m) => (int) $m->id, $models);
+            $charsByEquipment = $this->loadPartCharValuesByEquipment($modelIds);
+            $linksByParent = $this->loadLinkedComponents($modelIds);
+            $hasPrinterPasswordByEquipment = $this->equipmentSecretService->hasSecretsBatch(
+                $modelIds,
+                EquipmentSecretService::KEY_PRINTER_PASSWORD
             );
             $previousUsersByEquipment = $params['ArmSearch']['location_scope'] === 'warehouse_only'
-                ? EquipHistory::loadPreviousResponsibleNames(array_map(static fn($m) => (int) $m->id, $models))
+                ? EquipHistory::loadPreviousResponsibleNames($modelIds)
                 : [];
             $data = [];
             foreach ($models as $model) {
@@ -279,15 +311,23 @@ class ArmController extends Controller
                     'screen_diagonal' => $chars['screen_diagonal'] ?? '',
                     'cartridge_procurement' => $this->formatCartridgeProcurementForGrid($model),
                     'other_tech' => $this->formatOtherTechForGrid($model, $chars),
+                    'has_printer_password' => !empty($hasPrinterPasswordByEquipment[(int) $model->id]),
                 ];
                 foreach (EquipmentCharCatalog::getArmGridExtraPartCharFields() as $extraField) {
+                    if ($extraField === 'printer_password') {
+                        $row[$extraField] = !empty($hasPrinterPasswordByEquipment[(int) $model->id])
+                            ? EquipmentSecretService::MASK_PLACEHOLDER
+                            : '';
+                        continue;
+                    }
                     $row[$extraField] = $chars[$extraField] ?? '';
                 }
                 $data[] = $row;
             }
             return ['success' => true, 'data' => $data, 'total' => $total];
-        } catch (\Exception $e) {
-            return ['success' => false, 'message' => $e->getMessage(), 'data' => [], 'total' => 0];
+        } catch (\Throwable $e) {
+            Yii::error('ArmController::buildGridDataJsonResponse failed: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Ошибка загрузки данных таблицы.', 'data' => [], 'total' => 0];
         }
     }
 
@@ -304,7 +344,7 @@ class ArmController extends Controller
         $db = Yii::$app->db;
         $idCol = 'id_arm';
         try {
-            $schema = $db->getTableSchema('part_char_values', true);
+            $schema = $db->getTableSchema('part_char_values', false);
             if (!$schema) {
                 return array_fill_keys($equipmentIds, []);
             }
@@ -413,6 +453,9 @@ class ArmController extends Controller
             if ($part === 'Принтер') {
                 $printerKeys = EquipmentCharCatalog::getPrinterMfuPartCharKeyByCharName();
                 if (isset($printerKeys[$char])) {
+                    if ($printerKeys[$char] === EquipmentSecretService::KEY_PRINTER_PASSWORD) {
+                        continue;
+                    }
                     $out[$id][$printerKeys[$char]] = $val;
                     continue;
                 }
@@ -568,9 +611,16 @@ class ArmController extends Controller
                     continue;
                 }
 
-                $model = Equipment::findOne($equipmentId);
+                $model = Equipment::find()
+                    ->where(['id' => $equipmentId])
+                    ->with('equipmentStatus')
+                    ->one();
                 if (!$model || $model->is_deleted || $model->is_archived) {
                     $errors[] = ['equipment_id' => $equipmentId, 'message' => 'Оборудование не найдено'];
+                    continue;
+                }
+                if ($this->isEquipmentFinalStatus($model)) {
+                    $errors[] = ['equipment_id' => $equipmentId, 'message' => 'Операции со списанным оборудованием запрещены'];
                     continue;
                 }
 
@@ -650,8 +700,25 @@ class ArmController extends Controller
             $transaction->commit();
         } catch (\Throwable $e) {
             $transaction->rollBack();
+            Yii::error('ArmController::applyMoveToWarehouse failed: ' . $e->getMessage(), __METHOD__);
 
-            return ['success' => false, 'message' => 'Ошибка перемещения на склад: ' . $e->getMessage()];
+            return ['success' => false, 'message' => 'Ошибка перемещения на склад.'];
+        }
+
+        if ($updated === 0 && $errors !== []) {
+            return [
+                'success' => false,
+                'message' => (string) ($errors[0]['message'] ?? 'Не удалось переместить оборудование на склад.'),
+                'updated' => 0,
+                'details' => [
+                    'responsible_user_changed' => $responsibleUserChanged,
+                    'location_changed' => $locationChanged,
+                    'status_changed' => $statusChanged,
+                    'description_changed' => $descriptionChanged,
+                    'links_detached' => $linksDetached,
+                    'errors' => $errors,
+                ],
+            ];
         }
 
         return [
@@ -676,7 +743,7 @@ class ArmController extends Controller
      */
     private function detachEquipmentLinksForWarehouseMoveBatch(array $ids): int
     {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return 0;
         }
 
@@ -760,7 +827,7 @@ class ArmController extends Controller
 
     private function clearHostPartCharsByPartName(int $parentId, string $partName): void
     {
-        if ($parentId <= 0 || Yii::$app->db->getTableSchema('part_char_values', true) === null) {
+        if ($parentId <= 0 || Yii::$app->db->getTableSchema('part_char_values', false) === null) {
             return;
         }
 
@@ -788,7 +855,7 @@ class ArmController extends Controller
             return $ids;
         }
 
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return $ids;
         }
 
@@ -832,7 +899,7 @@ class ArmController extends Controller
             $result[(int) $pid] = ['monitor' => [], 'disk' => [], 'ups' => []];
         }
 
-        $linksSchema = Yii::$app->db->getTableSchema('equipment_links', true);
+        $linksSchema = Yii::$app->db->getTableSchema('equipment_links', false);
         if ($linksSchema === null) {
             return $result;
         }
@@ -1056,6 +1123,7 @@ class ArmController extends Controller
         if (!$model->isNewRecord) {
             $loaded = $this->loadPartCharValuesByEquipment([$model->id]);
             $chars = $loaded[$model->id] ?? [];
+            unset($chars[EquipmentSecretService::KEY_PRINTER_PASSWORD]);
             $this->hydrateMiscCharsFromEquipment($model, $chars);
         }
 
@@ -1202,6 +1270,15 @@ class ArmController extends Controller
     {
         $chars = $this->loadPartCharValuesByEquipment([$model->id]);
         $charsForModel = $chars[$model->id] ?? [];
+        $hasPrinterPassword = $this->equipmentSecretService->hasSecret(
+            (int) $model->id,
+            EquipmentSecretService::KEY_PRINTER_PASSWORD
+        );
+        if ($hasPrinterPassword) {
+            $charsForModel[EquipmentSecretService::KEY_PRINTER_PASSWORD] = EquipmentSecretService::MASK_PLACEHOLDER;
+        } else {
+            unset($charsForModel[EquipmentSecretService::KEY_PRINTER_PASSWORD]);
+        }
         $history = EquipHistory::find()
             ->where(['equipment_id' => $model->id])
             ->with('changedByUser')
@@ -1241,7 +1318,60 @@ class ArmController extends Controller
             'linkedComponentRows' => $linkedComponentRows,
             'photos' => $this->equipmentAttachmentService->getPhotoRows($model),
             'canEditPhotos' => $model->canEditPhotos(),
+            'hasPrinterPassword' => $hasPrinterPassword,
         ];
+    }
+
+    /**
+     * Раскрытие зашифрованного пароля устройства для администратора с обязательной записью в аудит.
+     */
+    public function actionRevealSecret($id)
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $response = Yii::$app->response;
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+        $response->headers->set('Pragma', 'no-cache');
+
+        if (!Yii::$app->request->isPost) {
+            throw new \yii\web\MethodNotAllowedHttpException('Разрешён только POST-запрос.');
+        }
+        if (!Yii::$app->user->identity || !Yii::$app->user->identity->isAdministrator()) {
+            throw new \yii\web\ForbiddenHttpException('Доступ запрещён.');
+        }
+
+        $equipmentId = (int) $id;
+        $model = $this->findModel($equipmentId);
+
+        try {
+            $value = $this->equipmentSecretService->getSecret(
+                (int) $model->id,
+                EquipmentSecretService::KEY_PRINTER_PASSWORD
+            );
+            AuditLog::log(
+                'equipment.secret_reveal',
+                'equipment',
+                (int) $model->id,
+                $value !== null ? 'success' : 'error',
+                ['secret_key' => EquipmentSecretService::KEY_PRINTER_PASSWORD]
+            );
+
+            if ($value === null) {
+                return ['success' => false, 'message' => 'Пароль не задан.'];
+            }
+
+            return ['success' => true, 'value' => $value];
+        } catch (\Throwable $e) {
+            Yii::error('ArmController::actionRevealSecret failed: ' . $e->getMessage(), __METHOD__);
+            AuditLog::log(
+                'equipment.secret_reveal',
+                'equipment',
+                (int) $model->id,
+                'error',
+                ['secret_key' => EquipmentSecretService::KEY_PRINTER_PASSWORD]
+            );
+
+            return ['success' => false, 'message' => 'Не удалось получить пароль устройства.'];
+        }
     }
 
     public function actionUploadPhoto($id)
@@ -1395,6 +1525,25 @@ class ArmController extends Controller
         $isOrgTech = $equipment && EquipmentCharCatalog::isPrinterOrMfuType($typeName);
         $isScanner = $equipment && EquipmentCharCatalog::isScannerType($typeName);
 
+        if (array_key_exists(EquipmentSecretService::KEY_PRINTER_PASSWORD, $partChar)) {
+            $rawPassword = is_string($partChar[EquipmentSecretService::KEY_PRINTER_PASSWORD])
+                ? trim($partChar[EquipmentSecretService::KEY_PRINTER_PASSWORD])
+                : '';
+            if ($rawPassword !== '' && $rawPassword !== EquipmentSecretService::MASK_PLACEHOLDER) {
+                $this->equipmentSecretService->setSecret(
+                    $equipmentId,
+                    EquipmentSecretService::KEY_PRINTER_PASSWORD,
+                    $rawPassword,
+                    Yii::$app->user->isGuest ? null : (int) Yii::$app->user->id
+                );
+            } else {
+                $this->equipmentSecretService->migratePlaintextCharIfPresent($equipmentId);
+            }
+            unset($partChar[EquipmentSecretService::KEY_PRINTER_PASSWORD]);
+        } elseif ($isOrgTech) {
+            $this->equipmentSecretService->migratePlaintextCharIfPresent($equipmentId);
+        }
+
         $map = [
             'cpu' => ['ЦП', 'Модель'],
             'ram' => ['ОЗУ', 'Объём'],
@@ -1414,6 +1563,7 @@ class ArmController extends Controller
         ];
         if ($isOrgTech) {
             $map = array_merge($map, EquipmentCharCatalog::getPrinterMfuPartCharSaveMap());
+            unset($map[EquipmentSecretService::KEY_PRINTER_PASSWORD]);
         }
         if ($isScanner) {
             $map = array_merge($map, EquipmentCharCatalog::getScannerPartCharSaveMap());
@@ -1495,7 +1645,7 @@ class ArmController extends Controller
 
     private function resolvePartCharEquipmentIdColumn(): string
     {
-        $schema = Yii::$app->db->getTableSchema('part_char_values', true);
+        $schema = Yii::$app->db->getTableSchema('part_char_values', false);
         if ($schema && isset($schema->columns['equipment_id'])) {
             return 'equipment_id';
         }
@@ -1635,9 +1785,15 @@ class ArmController extends Controller
                 ];
             }
             foreach ($ids as $moveId) {
-                $moveEquipment = Equipment::findOne((int) $moveId);
-                if (!$moveEquipment) {
+                $moveEquipment = Equipment::find()
+                    ->where(['id' => (int) $moveId])
+                    ->with('equipmentStatus')
+                    ->one();
+                if (!$moveEquipment || $moveEquipment->is_deleted || $moveEquipment->is_archived) {
                     return ['success' => false, 'message' => 'Оборудование для переноса не найдено (id=' . (int) $moveId . ').'];
+                }
+                if ($this->isEquipmentFinalStatus($moveEquipment)) {
+                    return ['success' => false, 'message' => 'Операции со списанным оборудованием запрещены.'];
                 }
                 if ($this->isHostEquipment($moveEquipment)) {
                     return [
@@ -1776,9 +1932,16 @@ class ArmController extends Controller
         $transaction = Yii::$app->db->beginTransaction();
         try {
             foreach ($ids as $id) {
-                $model = Equipment::findOne($id);
-                if (!$model) {
-                    $errors[] = ['equipment_id' => $id, 'message' => 'Оборудование не найдено'];
+                $model = Equipment::find()
+                    ->where(['id' => (int) $id])
+                    ->with('equipmentStatus')
+                    ->one();
+                if (!$model || $model->is_deleted || $model->is_archived) {
+                    $errors[] = ['equipment_id' => $id, 'message' => 'Оборудование не найдено или недоступно'];
+                    continue;
+                }
+                if ($this->isEquipmentFinalStatus($model)) {
+                    $errors[] = ['equipment_id' => $id, 'message' => 'Операции со списанным оборудованием запрещены'];
                     continue;
                 }
                 $changed = false;
@@ -1909,12 +2072,31 @@ class ArmController extends Controller
             }
 
             $transaction->commit();
+        } catch (\DomainException $e) {
+            $transaction->rollBack();
+            return ['success' => false, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
             $transaction->rollBack();
-            return ['success' => false, 'message' => 'Ошибка операции переназначения: ' . $e->getMessage()];
+            Yii::error('ArmController::actionReassign failed: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Ошибка операции переназначения.'];
         }
 
         $updated += $networkProfileChanged;
+
+        if ($updated === 0 && $errors !== []) {
+            return [
+                'success' => false,
+                'message' => (string) ($errors[0]['message'] ?? 'Не удалось выполнить операцию переназначения.'),
+                'updated' => 0,
+                'details' => [
+                    'responsible_user_changed' => $responsibleUserChanged,
+                    'location_changed' => $locationChanged,
+                    'status_changed' => $statusChanged,
+                    'network_profile_changed' => $networkProfileChanged,
+                    'errors' => $errors,
+                ],
+            ];
+        }
 
         return [
             'success' => true,
@@ -2017,7 +2199,7 @@ class ArmController extends Controller
      */
     private function expandLocationsWithLinkedComponents(array $locationsById): array
     {
-        if ($locationsById === [] || Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if ($locationsById === [] || Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return $locationsById;
         }
 
@@ -2100,7 +2282,7 @@ class ArmController extends Controller
      */
     private function expandResponsibleUsersWithLinkedComponents(array $responsibleUsersById): array
     {
-        if ($responsibleUsersById === [] || Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if ($responsibleUsersById === [] || Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return $responsibleUsersById;
         }
 
@@ -2490,13 +2672,16 @@ class ArmController extends Controller
         $targetSystemBlockId,
         int &$updated
     ): void {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
-            throw new \RuntimeException('Таблица связей оборудования недоступна.');
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
+            throw new \DomainException('Таблица связей оборудования недоступна.');
         }
 
         foreach ($childIds as $childId) {
-            $child = Equipment::findOne((int) $childId);
-            if (!$child || !$this->isLinkableComponentEquipment($child)) {
+            $child = Equipment::find()
+                ->where(['id' => (int) $childId])
+                ->with('equipmentStatus')
+                ->one();
+            if (!$child || $child->is_deleted || $child->is_archived || $this->isEquipmentFinalStatus($child) || !$this->isLinkableComponentEquipment($child)) {
                 continue;
             }
 
@@ -2534,12 +2719,32 @@ class ArmController extends Controller
             }
 
             if (!$targetSystemBlockId) {
-                throw new \RuntimeException('Укажите целевой системный блок для привязки компонента.');
+                throw new \DomainException('Укажите целевой системный блок для привязки компонента.');
             }
 
-            $targetSystemBlock = Equipment::findOne((int) $targetSystemBlockId);
-            if (!$targetSystemBlock || $targetSystemBlock->is_deleted || $targetSystemBlock->is_archived || !$this->isHostEquipment($targetSystemBlock)) {
-                throw new \RuntimeException('Целевой ПК не найден или недоступен для привязки компонента.');
+            $targetId = (int) $targetSystemBlockId;
+            if ($targetId === (int) $childId) {
+                throw new \DomainException('Нельзя привязать оборудование само к себе.');
+            }
+
+            $targetSystemBlock = Equipment::find()
+                ->where(['id' => $targetId])
+                ->with('equipmentStatus')
+                ->one();
+            if (!$targetSystemBlock || $targetSystemBlock->is_deleted || $targetSystemBlock->is_archived || $this->isEquipmentFinalStatus($targetSystemBlock) || !$this->isHostEquipment($targetSystemBlock)) {
+                throw new \DomainException('Целевой ПК не найден или недоступен для привязки компонента.');
+            }
+            if ($this->wouldCreateEquipmentLinkCycle($targetId, (int) $childId)) {
+                throw new \DomainException('Обнаружена циклическая связь оборудования.');
+            }
+            if ($resolvedLinkType === EquipmentLink::TYPE_UPS) {
+                $hasOtherUps = EquipmentLink::find()
+                    ->where(['parent_equipment_id' => $targetId, 'link_type' => EquipmentLink::TYPE_UPS])
+                    ->andWhere(['<>', 'child_equipment_id', (int) $childId])
+                    ->exists();
+                if ($hasOtherUps) {
+                    throw new \DomainException('К данному системному блоку уже привязан ИБП.');
+                }
             }
 
             EquipmentLink::deleteAll([
@@ -2675,18 +2880,85 @@ class ArmController extends Controller
         if (!in_array($linkType, [EquipmentLink::TYPE_MONITOR, EquipmentLink::TYPE_DISK, EquipmentLink::TYPE_UPS], true)) {
             return ['success' => false, 'message' => 'Неверный тип связи.'];
         }
-        if ($parentId <= 0 || empty($childIds)) {
+        $childIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) $childIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($parentId <= 0 || $childIds === []) {
             return ['success' => false, 'message' => 'Укажите системный блок и список компонентов.'];
         }
-
-        $childIds = array_map('intval', (array) $childIds);
-        $host = Equipment::findOne($parentId);
-        if (!$host || $host->is_deleted || $host->is_archived || !$this->isHostEquipment($host)) {
-            return ['success' => false, 'message' => 'Целевой ПК не найден или недоступен для привязки.'];
+        if ($linkType === EquipmentLink::TYPE_UPS && count($childIds) > 1) {
+            return ['success' => false, 'message' => 'К одному системному блоку можно привязать не более одного ИБП.'];
         }
+        foreach ($childIds as $childId) {
+            if ($childId === $parentId) {
+                return ['success' => false, 'message' => 'Нельзя привязать оборудование само к себе.'];
+            }
+        }
+
+        $lockIds = array_values(array_unique(array_merge([$parentId], $childIds)));
+        sort($lockIds, SORT_NUMERIC);
 
         $transaction = Yii::$app->db->beginTransaction();
         try {
+            $placeholders = [];
+            $params = [];
+            foreach ($lockIds as $idx => $lockId) {
+                $pKey = ':id' . $idx;
+                $placeholders[] = $pKey;
+                $params[$pKey] = $lockId;
+            }
+            Yii::$app->db->createCommand(
+                'SELECT id FROM {{%equipment}} WHERE id IN (' . implode(', ', $placeholders) . ') ORDER BY id ASC FOR UPDATE',
+                $params
+            )->queryColumn();
+
+            $host = Equipment::find()
+                ->where(['id' => $parentId])
+                ->with('equipmentStatus')
+                ->one();
+            if (!$host || $host->is_deleted || $host->is_archived || $this->isEquipmentFinalStatus($host) || !$this->isHostEquipment($host)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Целевой ПК не найден или недоступен для привязки.'];
+            }
+
+            if ($linkType === EquipmentLink::TYPE_UPS) {
+                $hasExistingUps = EquipmentLink::find()
+                    ->where(['parent_equipment_id' => $parentId, 'link_type' => EquipmentLink::TYPE_UPS])
+                    ->andWhere(['not in', 'child_equipment_id', $childIds])
+                    ->exists();
+                if ($hasExistingUps) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'К данному системному блоку уже привязан ИБП.'];
+                }
+            }
+
+            /** @var Equipment[] $children */
+            $children = [];
+            foreach ($childIds as $childId) {
+                $child = Equipment::find()
+                    ->where(['id' => $childId])
+                    ->with('equipmentStatus')
+                    ->one();
+                if (!$child || $child->is_deleted || $child->is_archived) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Компонент #' . $childId . ' не найден или недоступен для привязки.'];
+                }
+                if ($this->isEquipmentFinalStatus($child)) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Нельзя привязать списанное оборудование (#' . $childId . ').'];
+                }
+                if (!$this->isCompatibleLinkChild($child, $linkType)) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Несовместимый тип оборудования для выбранной связи (#' . $childId . ').'];
+                }
+                if ($this->wouldCreateEquipmentLinkCycle($parentId, $childId)) {
+                    $transaction->rollBack();
+                    return ['success' => false, 'message' => 'Обнаружена циклическая связь оборудования.'];
+                }
+                $children[$childId] = $child;
+            }
+
             foreach ($childIds as $childId) {
                 EquipmentLink::deleteAll(['child_equipment_id' => $childId, 'link_type' => $linkType]);
                 $link = new EquipmentLink();
@@ -2696,16 +2968,14 @@ class ArmController extends Controller
                 $link->created_by = Yii::$app->user->id;
                 $link->save(false);
 
-                $child = Equipment::findOne((int) $childId);
-                if ($child) {
-                    $this->syncComponentToHost($child, $host);
-                }
+                $this->syncComponentToHost($children[$childId], $host);
             }
             $transaction->commit();
             return ['success' => true, 'message' => 'Компоненты успешно привязаны к ПК.'];
         } catch (\Throwable $e) {
             $transaction->rollBack();
-            return ['success' => false, 'message' => $e->getMessage()];
+            Yii::error('ArmController::actionLinkComponents failed: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Ошибка привязки компонентов.'];
         }
     }
 
@@ -2758,12 +3028,17 @@ class ArmController extends Controller
         $showTypeWithNameInGrid = empty($ids)
             && (!isset($searchModel) || trim((string) $searchModel->equipment_type) === '');
 
-        $charsByEquipment = $this->loadPartCharValuesByEquipment(array_map(static fn($m) => (int)$m->id, $models));
-        $linksByParent = $this->loadLinkedComponents(array_map(static fn($m) => (int)$m->id, $models));
+        $exportModelIds = array_map(static fn($m) => (int) $m->id, $models);
+        $charsByEquipment = $this->loadPartCharValuesByEquipment($exportModelIds);
+        $linksByParent = $this->loadLinkedComponents($exportModelIds);
+        $hasPrinterPasswordByEquipment = $this->equipmentSecretService->hasSecretsBatch(
+            $exportModelIds,
+            EquipmentSecretService::KEY_PRINTER_PASSWORD
+        );
         $isWarehouseExport = $this->id === 'warehouse'
             || (($params['ArmSearch']['location_scope'] ?? '') === 'warehouse_only');
         $previousUsersByEquipment = $isWarehouseExport
-            ? EquipHistory::loadPreviousResponsibleNames(array_map(static fn($m) => (int) $m->id, $models))
+            ? EquipHistory::loadPreviousResponsibleNames($exportModelIds)
             : [];
 
         $columnMap = [
@@ -2813,6 +3088,15 @@ class ArmController extends Controller
                 continue;
             }
             $header = $catalog['labels'][$field] ?? $field;
+            if ($field === EquipmentSecretService::KEY_PRINTER_PASSWORD) {
+                $columnMap[$field] = [
+                    $header,
+                    static fn($m, $chars, $links) => !empty($hasPrinterPasswordByEquipment[(int) $m->id])
+                        ? EquipmentSecretService::MASK_PLACEHOLDER
+                        : '',
+                ];
+                continue;
+            }
             $columnMap[$field] = [$header, static fn($m, $chars, $links) => $chars[$field] ?? ''];
         }
 
@@ -2841,7 +3125,11 @@ class ArmController extends Controller
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         foreach ($selectedCols as $idx => $colId) {
-            $sheet->setCellValue([$idx + 1, 1], $columnMap[$colId][0]);
+            $sheet->setCellValueExplicit(
+                [$idx + 1, 1],
+                $this->neutralizeSpreadsheetValue($columnMap[$colId][0]),
+                DataType::TYPE_STRING
+            );
         }
 
         $row = 2;
@@ -2850,14 +3138,31 @@ class ArmController extends Controller
             $links = $linksByParent[(int)$model->id] ?? ['monitor' => [], 'disk' => [], 'ups' => []];
             foreach ($selectedCols as $idx => $colId) {
                 $valueFactory = $columnMap[$colId][1];
-                $sheet->setCellValue([$idx + 1, $row], $valueFactory($model, $chars, $links));
+                $sheet->setCellValueExplicit(
+                    [$idx + 1, $row],
+                    $this->neutralizeSpreadsheetValue($valueFactory($model, $chars, $links)),
+                    DataType::TYPE_STRING
+                );
             }
             $row++;
         }
 
-        $file = Yii::getAlias('@runtime') . '/equipment_export_' . date('Ymd_His') . '.xlsx';
+        $tmpBase = tempnam(sys_get_temp_dir(), 'ias_xlsx_');
+        if ($tmpBase === false) {
+            throw new \RuntimeException('Не удалось создать временный файл экспорта.');
+        }
+        $file = $tmpBase . '.xlsx';
+        @unlink($tmpBase);
         (new Xlsx($spreadsheet))->save($file);
-        return Yii::$app->response->sendFile($file, 'equipment_export.xlsx');
+
+        $response = Yii::$app->response;
+        $response->on(Response::EVENT_AFTER_SEND, static function () use ($file): void {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        });
+
+        return $response->sendFile($file, 'equipment_export.xlsx');
     }
 
     public function actionImportTemplateXlsx()
@@ -2866,28 +3171,85 @@ class ArmController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $headers = ['inventory_number', 'name', 'responsible_user_id', 'location_id', 'status_id', 'description'];
         foreach ($headers as $idx => $header) {
-            $sheet->setCellValue([$idx + 1, 1], $header);
+            $sheet->setCellValueExplicit(
+                [$idx + 1, 1],
+                $this->neutralizeSpreadsheetValue($header),
+                DataType::TYPE_STRING
+            );
         }
-        $sheet->setCellValue([1, 2], 'INV-00001');
-        $sheet->setCellValue([2, 2], 'Системный блок 01');
-        $sheet->setCellValue([3, 2], '');
-        $sheet->setCellValue([4, 2], '1');
-        $sheet->setCellValue([5, 2], '1');
-        $sheet->setCellValue([6, 2], 'пример');
+        $sampleRow = ['INV-00001', 'Системный блок 01', '', '1', '1', 'пример'];
+        foreach ($sampleRow as $idx => $val) {
+            $sheet->setCellValueExplicit(
+                [$idx + 1, 2],
+                $this->neutralizeSpreadsheetValue($val),
+                DataType::TYPE_STRING
+            );
+        }
 
-        $file = Yii::getAlias('@runtime') . '/equipment_import_template.xlsx';
+        $tmpBase = tempnam(sys_get_temp_dir(), 'ias_xlsx_');
+        if ($tmpBase === false) {
+            throw new \RuntimeException('Не удалось создать временный файл шаблона.');
+        }
+        $file = $tmpBase . '.xlsx';
+        @unlink($tmpBase);
         (new Xlsx($spreadsheet))->save($file);
-        return Yii::$app->response->sendFile($file, 'equipment_import_template.xlsx');
+
+        $response = Yii::$app->response;
+        $response->on(Response::EVENT_AFTER_SEND, static function () use ($file): void {
+            if (is_file($file)) {
+                @unlink($file);
+            }
+        });
+
+        return $response->sendFile($file, 'equipment_import_template.xlsx');
     }
 
     public function actionImportPreview()
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
-        $upload = \yii\web\UploadedFile::getInstanceByName('import_file');
+        $upload = UploadedFile::getInstanceByName('import_file');
         if (!$upload) {
             return ['success' => false, 'message' => 'Файл импорта не передан.'];
         }
-        $spreadsheet = IOFactory::load($upload->tempName);
+        if ($upload->error !== UPLOAD_ERR_OK) {
+            return ['success' => false, 'message' => 'Ошибка загрузки файла импорта.'];
+        }
+        if ((int) $upload->size <= 0 || (int) $upload->size > self::IMPORT_MAX_SIZE_BYTES) {
+            return ['success' => false, 'message' => 'Размер файла импорта не должен превышать 15 МБ.'];
+        }
+
+        $ext = strtolower((string) $upload->extension);
+        $allowedMimes = [
+            'xlsx' => [
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'application/zip',
+            ],
+            'xls' => [
+                'application/vnd.ms-excel',
+                'application/vnd.ms-office',
+                'application/CDFV2',
+                'application/x-ole-storage',
+            ],
+        ];
+        if (!isset($allowedMimes[$ext])) {
+            return ['success' => false, 'message' => 'Допустимы только файлы формата XLSX или XLS.'];
+        }
+
+        $detectedMime = is_file($upload->tempName)
+            ? FileHelper::getMimeType($upload->tempName, null, false)
+            : null;
+        if ($detectedMime === null || !in_array($detectedMime, $allowedMimes[$ext], true)) {
+            return ['success' => false, 'message' => 'Недопустимый тип содержимого файла импорта.'];
+        }
+
+        try {
+            $reader = IOFactory::createReader($ext === 'xls' ? 'Xls' : 'Xlsx');
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($upload->tempName);
+        } catch (\Throwable $e) {
+            Yii::error('ArmController::actionImportPreview failed: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Не удалось прочитать файл импорта.'];
+        }
         $sheet = $spreadsheet->getActiveSheet();
         $highestRow = $sheet->getHighestRow();
         $rows = [];
@@ -2972,8 +3334,107 @@ class ArmController extends Controller
             return ['success' => true, 'imported' => $ok, 'errors' => $errors];
         } catch (\Throwable $e) {
             $transaction->rollBack();
-            return ['success' => false, 'message' => $e->getMessage()];
+            Yii::error('ArmController::actionImportApply failed: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Ошибка применения импорта.'];
         }
+    }
+
+    private function isEquipmentFinalStatus(Equipment $equipment): bool
+    {
+        $status = $equipment->equipmentStatus;
+        if ($status === null && $equipment->status_id) {
+            $status = DicEquipmentStatus::findOne((int) $equipment->status_id);
+        }
+        if ($status === null) {
+            return false;
+        }
+
+        return (bool) $status->is_final || (string) $status->status_code === 'writeoff';
+    }
+
+    private function isCompatibleLinkChild(Equipment $child, string $linkType): bool
+    {
+        if ($linkType === EquipmentLink::TYPE_MONITOR) {
+            return EquipmentKitHelper::isMonitorEquipment($child);
+        }
+        if ($linkType === EquipmentLink::TYPE_UPS) {
+            return EquipmentKitHelper::isUpsEquipment($child);
+        }
+        if ($linkType === EquipmentLink::TYPE_DISK) {
+            if ($this->isHostEquipment($child)
+                || EquipmentKitHelper::isMonitorEquipment($child)
+                || EquipmentKitHelper::isUpsEquipment($child)
+            ) {
+                return false;
+            }
+            $typeLower = mb_strtolower(trim((string) $child->equipment_type), 'UTF-8');
+            $nameLower = mb_strtolower(trim((string) $child->name), 'UTF-8');
+            foreach (['диск', 'накопител', 'hdd', 'ssd', 'nvme', 'disk', 'drive', 'storage'] as $pattern) {
+                if (($typeLower !== '' && mb_strpos($typeLower, $pattern, 0, 'UTF-8') !== false)
+                    || ($nameLower !== '' && mb_strpos($nameLower, $pattern, 0, 'UTF-8') !== false)
+                ) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return false;
+    }
+
+    /**
+     * Проверяет, создаст ли связь parent -> child цикл в графе equipment_links.
+     */
+    private function wouldCreateEquipmentLinkCycle(int $parentId, int $childId): bool
+    {
+        if ($parentId === $childId) {
+            return true;
+        }
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
+            return false;
+        }
+
+        $visited = [$parentId => true];
+        $frontier = [$parentId];
+        $depth = 0;
+
+        while ($frontier !== [] && $depth < 20) {
+            $ancestors = EquipmentLink::find()
+                ->select('parent_equipment_id')
+                ->where(['child_equipment_id' => $frontier])
+                ->column();
+            $next = [];
+            foreach ($ancestors as $ancestorRaw) {
+                $ancestorId = (int) $ancestorRaw;
+                if ($ancestorId === $childId) {
+                    return true;
+                }
+                if ($ancestorId > 0 && !isset($visited[$ancestorId])) {
+                    $visited[$ancestorId] = true;
+                    $next[] = $ancestorId;
+                }
+            }
+            $frontier = $next;
+            $depth++;
+        }
+
+        return false;
+    }
+
+    /**
+     * Нейтрализация формул Excel/CSV (=, +, -, @) при экспорте.
+     *
+     * @param mixed $value
+     */
+    private function neutralizeSpreadsheetValue($value): string
+    {
+        $str = (string) ($value ?? '');
+        if ($str !== '' && preg_match('/^[\t\r ]*[=+\-@]/u', $str)) {
+            return "'" . $str;
+        }
+
+        return $str;
     }
 
     private function ensureCanAccessEquipment(Equipment $model): void

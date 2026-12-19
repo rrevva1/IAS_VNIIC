@@ -161,18 +161,20 @@ class ArmSearch extends Model
 
         $query->joinWith(['responsibleUser u', 'location l', 'equipmentStatus dstatus'], false);
 
+        $pattern = '%' . $this->escapeLikeValue($q) . '%';
+
         $or = [
             'or',
-            ['ilike', 'equipment.name', $q],
-            ['ilike', 'equipment.equipment_type', $q],
-            ['ilike', 'equipment.inventory_number', $q],
-            ['ilike', new Expression('CAST(equipment.purchase_date AS TEXT)'), $q],
-            ['ilike', 'equipment.description', $q],
-            ['ilike', 'u.full_name', $q],
-            ['ilike', 'u.email', $q],
-            ['ilike', 'u.username', $q],
-            ['ilike', 'l.name', $q],
-            ['ilike', 'dstatus.status_name', $q],
+            ['ilike', 'equipment.name', $pattern, false],
+            ['ilike', 'equipment.equipment_type', $pattern, false],
+            ['ilike', 'equipment.inventory_number', $pattern, false],
+            ['ilike', new Expression('CAST(equipment.purchase_date AS TEXT)'), $pattern, false],
+            ['ilike', 'equipment.description', $pattern, false],
+            ['ilike', 'u.full_name', $pattern, false],
+            ['ilike', 'u.email', $pattern, false],
+            ['ilike', 'u.username', $pattern, false],
+            ['ilike', 'l.name', $pattern, false],
+            ['ilike', 'dstatus.status_name', $pattern, false],
         ];
 
         $idCol = $this->getPartCharEquipmentFkColumn();
@@ -182,11 +184,11 @@ class ArmSearch extends Model
             $charSub = (new Query())
                 ->from(['pcv' => 'part_char_values'])
                 ->where(['=', 'pcv.' . $idCol, new Expression($eqTable . '.id')])
-                ->andWhere(['ilike', $valExpr, $q]);
+                ->andWhere(['ilike', $valExpr, $pattern, false]);
             $or[] = ['exists', $charSub];
         }
 
-        if (Yii::$app->db->getTableSchema('equipment_links', true) !== null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) !== null) {
             $eqTable = Equipment::tableName();
             $linkSub = (new Query())
                 ->from(['el' => 'equipment_links'])
@@ -194,8 +196,8 @@ class ArmSearch extends Model
                 ->where(['el.parent_equipment_id' => new Expression($eqTable . '.id')])
                 ->andWhere([
                     'or',
-                    ['ilike', 'child.name', $q],
-                    ['ilike', 'child.inventory_number', $q],
+                    ['ilike', 'child.name', $pattern, false],
+                    ['ilike', 'child.inventory_number', $pattern, false],
                 ]);
             $or[] = ['exists', $linkSub];
         }
@@ -297,7 +299,7 @@ class ArmSearch extends Model
      */
     private function excludeKitLinkedMonitorsAndUps($query): void
     {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return;
         }
 
@@ -360,7 +362,43 @@ class ArmSearch extends Model
         }
     }
 
-    private function applyTextFilterOnColumn($query, string $column, array $cfg): void
+    /**
+     * Экранирует спецсимволы LIKE/ILIKE (\, %, _) перед подстановкой в шаблон.
+     */
+    private function escapeLikeValue(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+    }
+
+    /**
+     * Формирует безопасное условие ILIKE с экранированием спецсимволов.
+     *
+     * @param string|Expression $column
+     * @return array<int, mixed>
+     */
+    private function buildIlikeCondition(string|Expression $column, string $type, string $value): array
+    {
+        $escaped = $this->escapeLikeValue($value);
+        if ($type === 'equals') {
+            return ['ilike', $column, $escaped, false];
+        }
+        if ($type === 'startsWith') {
+            return ['ilike', $column, $escaped . '%', false];
+        }
+        if ($type === 'endsWith') {
+            return ['ilike', $column, '%' . $escaped, false];
+        }
+        if ($type === 'notContains') {
+            return ['not ilike', $column, '%' . $escaped . '%', false];
+        }
+        if ($type === 'notEqual') {
+            return ['not ilike', $column, $escaped, false];
+        }
+
+        return ['ilike', $column, '%' . $escaped . '%', false];
+    }
+
+    private function applyTextFilterOnColumn($query, string|Expression $column, array $cfg): void
     {
         $type = (string) ($cfg['type'] ?? '');
         $value = isset($cfg['filter']) ? trim((string) $cfg['filter']) : '';
@@ -368,19 +406,24 @@ class ArmSearch extends Model
             return;
         }
 
-        if ($type === 'equals') {
-            $query->andWhere(['ilike', $column, $value]);
-        } elseif ($type === 'startsWith') {
-            $query->andWhere(['ilike', $column, $value . '%', false]);
-        } elseif ($type === 'endsWith') {
-            $query->andWhere(['ilike', $column, '%' . $value, false]);
-        } elseif ($type === 'blank') {
-            $query->andWhere(['or', [$column => null], [$column => '']]);
-        } elseif ($type === 'notBlank') {
-            $query->andWhere(['and', ['not', [$column => null]], ['<>', $column, '']]);
-        } else {
-            $query->andWhere(['ilike', $column, $value]);
+        if ($type === 'blank') {
+            if ($column instanceof Expression) {
+                $query->andWhere(new Expression("({$column->expression} IS NULL OR {$column->expression} = '')", $column->params));
+            } else {
+                $query->andWhere(['or', [$column => null], [$column => '']]);
+            }
+            return;
         }
+        if ($type === 'notBlank') {
+            if ($column instanceof Expression) {
+                $query->andWhere(new Expression("({$column->expression} IS NOT NULL AND {$column->expression} <> '')", $column->params));
+            } else {
+                $query->andWhere(['and', ['not', [$column => null]], ['<>', $column, '']]);
+            }
+            return;
+        }
+
+        $query->andWhere($this->buildIlikeCondition($column, $type, $value));
     }
 
     /**
@@ -438,29 +481,12 @@ class ArmSearch extends Model
             return;
         }
 
-        $or = ['or'];
-        if ($type === 'equals') {
-            $or[] = ['ilike', 'equipment.description', $value];
-        } elseif ($type === 'startsWith') {
-            $or[] = ['ilike', 'equipment.description', $value . '%', false];
-        } elseif ($type === 'endsWith') {
-            $or[] = ['ilike', 'equipment.description', '%' . $value, false];
-        } else {
-            $or[] = ['ilike', 'equipment.description', $value];
-        }
+        $or = ['or', $this->buildIlikeCondition('equipment.description', $type, $value)];
 
         $scope = $miscCommentScope();
         if ($scope !== null) {
             $sub = $scope;
-            if ($type === 'equals') {
-                $sub->andWhere(['ilike', $valExpr, $value]);
-            } elseif ($type === 'startsWith') {
-                $sub->andWhere(['ilike', $valExpr, $value . '%', false]);
-            } elseif ($type === 'endsWith') {
-                $sub->andWhere(['ilike', $valExpr, '%' . $value, false]);
-            } else {
-                $sub->andWhere(['ilike', $valExpr, $value]);
-            }
+            $sub->andWhere($this->buildIlikeCondition($valExpr, $type, $value));
             $or[] = ['exists', $sub];
         }
 
@@ -474,7 +500,7 @@ class ArmSearch extends Model
         }
         self::$partCharEquipmentFkColumn = '';
         try {
-            $schema = Yii::$app->db->getTableSchema('part_char_values', true);
+            $schema = Yii::$app->db->getTableSchema('part_char_values', false);
             if ($schema) {
                 self::$partCharEquipmentFkColumn = isset($schema->columns['equipment_id'])
                     ? 'equipment_id'
@@ -547,15 +573,7 @@ class ArmSearch extends Model
         }
 
         $sub = $scopeQuery();
-        if ($type === 'equals') {
-            $sub->andWhere(['ilike', $valExpr, $value]);
-        } elseif ($type === 'startsWith') {
-            $sub->andWhere(['ilike', $valExpr, $value . '%', false]);
-        } elseif ($type === 'endsWith') {
-            $sub->andWhere(['ilike', $valExpr, '%' . $value, false]);
-        } else {
-            $sub->andWhere(['ilike', $valExpr, $value]);
-        }
+        $sub->andWhere($this->buildIlikeCondition($valExpr, $type, $value));
         $query->andWhere(['exists', $sub]);
     }
 
@@ -573,7 +591,7 @@ class ArmSearch extends Model
         }
 
         $eqTable = Equipment::tableName();
-        $hasLinksTable = Yii::$app->db->getTableSchema('equipment_links', true) !== null;
+        $hasLinksTable = Yii::$app->db->getTableSchema('equipment_links', false) !== null;
 
         $linkedMatch = function () use ($eqTable, $value, $type, $hasLinksTable, $linkType) {
             if (!$hasLinksTable) {
@@ -592,18 +610,11 @@ class ArmSearch extends Model
             if ($value === '') {
                 return null;
             }
-            if ($type === 'equals' || $type === 'startsWith' || $type === 'endsWith') {
-                $pattern = $type === 'startsWith' ? $value . '%' : ($type === 'endsWith' ? '%' . $value : $value);
-                $q->andWhere(['or',
-                    ['ilike', 'child.name', $pattern, $type !== 'equals'],
-                    ['ilike', 'child.inventory_number', $pattern, $type !== 'equals'],
-                ]);
-            } else {
-                $q->andWhere(['or',
-                    ['ilike', 'child.name', $value],
-                    ['ilike', 'child.inventory_number', $value],
-                ]);
-            }
+            $q->andWhere([
+                'or',
+                $this->buildIlikeCondition('child.name', $type, $value),
+                $this->buildIlikeCondition('child.inventory_number', $type, $value),
+            ]);
 
             return $q;
         };
@@ -671,15 +682,7 @@ class ArmSearch extends Model
         if ($char !== null && $value !== '') {
             $sub = $char['q'];
             $valExpr = $char['valExpr'];
-            if ($type === 'equals') {
-                $sub->andWhere(['ilike', $valExpr, $value]);
-            } elseif ($type === 'startsWith') {
-                $sub->andWhere(['ilike', $valExpr, $value . '%', false]);
-            } elseif ($type === 'endsWith') {
-                $sub->andWhere(['ilike', $valExpr, '%' . $value, false]);
-            } else {
-                $sub->andWhere(['ilike', $valExpr, $value]);
-            }
+            $sub->andWhere($this->buildIlikeCondition($valExpr, $type, $value));
             $or[] = ['exists', $sub];
         }
         $linked = $linkedMatch();
@@ -908,7 +911,7 @@ class ArmSearch extends Model
      */
     private function buildLinkedChildMinSortSubquery(string $linkType): ?array
     {
-        if (Yii::$app->db->getTableSchema('equipment_links', true) === null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) === null) {
             return null;
         }
 

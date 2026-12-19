@@ -38,9 +38,25 @@ class EquipmentDelivery extends ActiveRecord
     public const STATUS_POSTED = 'posted';
     public const STATUS_CLOSED = 'closed';
 
+    public const SCENARIO_HEADER = 'header';
+
     public static function tableName()
     {
         return 'equipment_deliveries';
+    }
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $scenarios[self::SCENARIO_HEADER] = [
+            'name',
+            'supplier',
+            'delivery_date',
+            'warehouse_location_id',
+            'notes',
+        ];
+
+        return $scenarios;
     }
 
     public function rules()

@@ -3,6 +3,7 @@
 namespace app\controllers;
 
 use Yii;
+use yii\filters\AccessControl;
 use yii\web\Controller;
 
 /**
@@ -10,6 +11,24 @@ use yii\web\Controller;
  */
 class HelpDeskController extends Controller
 {
+    public function behaviors()
+    {
+        return [
+            'access' => [
+                'class' => AccessControl::class,
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'roles' => ['@'],
+                    ],
+                ],
+                'denyCallback' => static function () {
+                    return Yii::$app->user->loginRequired();
+                },
+            ],
+        ];
+    }
+
     /**
      * Перенаправляет пользователя на соответствующую страницу в зависимости от роли
      *
@@ -17,19 +36,13 @@ class HelpDeskController extends Controller
      */
     public function actionIndex()
     {
-        if (Yii::$app->user->isGuest) {
-            return $this->redirect(['/site/login']);
+        $user = Yii::$app->user->identity;
+
+        if ($user && ($user->isSupportStaff() || $user->isUser())) {
+            return $this->redirect(['/tasks/index']);
         }
 
-        $user = Yii::$app->user->identity;
-        
-        if ($user->isAdmin()) {
-            return $this->redirect(['/tasks/index']);
-        } elseif ($user->isUser()) {
-            return $this->redirect(['/user-tasks/index']);
-        } else {
-            Yii::$app->session->setFlash('error', 'У вас не определена роль в системе.');
-            return $this->redirect(['/site/index']);
-        }
+        Yii::$app->session->setFlash('error', 'У вас не определена роль в системе.');
+        return $this->redirect(['/site/index']);
     }
 }

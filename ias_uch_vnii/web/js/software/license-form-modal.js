@@ -65,8 +65,15 @@
         alertEl.className = 'alert ' + alertClass + ' alert-dismissible fade show';
         alertEl.setAttribute('role', 'alert');
         alertEl.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10050;min-width:300px;max-width:420px;';
-        alertEl.innerHTML = String(message)
-            + '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>';
+        var textSpan = document.createElement('span');
+        textSpan.textContent = String(message);
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Закрыть');
+        alertEl.appendChild(textSpan);
+        alertEl.appendChild(closeBtn);
         document.body.appendChild(alertEl);
         window.setTimeout(function() {
             if (alertEl.parentNode) {
@@ -137,7 +144,15 @@
                 '.arm-form-create__field, .field-license-' + field + ', .form-group, .mb-3, .software-license-attachments__upload'
             );
             $group.addClass('has-error');
-            $field.after('<div class="help-block field-error">' + messages.join('<br>') + '</div>');
+            var $errorDiv = $('<div class="help-block field-error"></div>');
+            var list = Array.isArray(messages) ? messages : [messages];
+            list.forEach(function(msg, idx) {
+                if (idx > 0) {
+                    $errorDiv.append('<br>');
+                }
+                $errorDiv.append(document.createTextNode(msg == null ? '' : String(msg)));
+            });
+            $field.after($errorDiv);
         });
     }
 

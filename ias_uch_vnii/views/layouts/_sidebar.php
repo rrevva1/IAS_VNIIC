@@ -45,14 +45,18 @@ $renderLink = static function (
     array $routes,
     array $extraOptions = [],
     array $excludePrefixes = []
-) use ($linkClass): string {
+) use ($isActive, $linkClass): string {
+    $active = $isActive($routes, $excludePrefixes);
     $options = array_merge([
         'class' => $linkClass($routes, $excludePrefixes),
         'title' => $label,
     ], $extraOptions);
+    if ($active) {
+        $options['aria-current'] = 'page';
+    }
 
     return Html::a(
-        '<span class="sidebar-nav__icon" aria-hidden="true"><i class="' . $icon . '"></i></span>'
+        '<span class="sidebar-nav__icon" aria-hidden="true"><i class="' . $icon . '" aria-hidden="true"></i></span>'
         . '<span class="sidebar-nav__text">' . Html::encode($label) . '</span>',
         $url,
         $options
@@ -60,8 +64,10 @@ $renderLink = static function (
 };
 
 $renderSection = static function (string $title): string {
-    return '<div class="sidebar-nav__section">' . Html::encode($title) . '</div>'
-        . '<div class="sidebar-nav__divider" role="separator" aria-hidden="true"></div>';
+    return '<li class="sidebar-nav__section-item" role="presentation">'
+        . '<div class="sidebar-nav__section">' . Html::encode($title) . '</div>'
+        . '<div class="sidebar-nav__divider" role="separator" aria-hidden="true"></div>'
+        . '</li>';
 };
 
 $isGuest = Yii::$app->user->isGuest;
@@ -87,7 +93,7 @@ $showAdminSection = $isAdmin;
 <nav class="<?= $sidebarExpanded ? 'sidebar expanded' : 'sidebar' ?> bg-dark text-white d-flex flex-column" id="sidebar" aria-label="Основное меню">
     <div class="sidebar-header">
         <a href="<?= Url::to($homeUrl) ?>" class="sidebar-brand" title="<?= Html::encode(Yii::$app->name) ?>">
-            <span class="sidebar-brand__icon" aria-hidden="true"><i class="fas fa-desktop"></i></span>
+            <span class="sidebar-brand__icon" aria-hidden="true"><i class="fas fa-desktop" aria-hidden="true"></i></span>
             <span class="sidebar-brand__text">
                 <span class="sidebar-brand__title">ИАС УТС</span>
                 <span class="sidebar-brand__subtitle">Учёт техники</span>
@@ -95,16 +101,17 @@ $showAdminSection = $isAdmin;
         </a>
         <button type="button" class="btn btn-sidebar-toggle" id="toggleSidebar"
                 title="<?= $sidebarExpanded ? 'Свернуть меню' : 'Развернуть меню' ?>"
+                aria-label="Свернуть или развернуть меню"
                 aria-expanded="<?= $sidebarExpanded ? 'true' : 'false' ?>"
                 aria-controls="sidebar-nav">
-            <i class="fas fa-angles-left sidebar-toggle-icon"></i>
+            <i class="fas fa-angles-left sidebar-toggle-icon" aria-hidden="true"></i>
         </button>
     </div>
 
     <?php if (!$isGuest && $displayName): ?>
     <div class="sidebar-user">
         <div class="sidebar-user__avatar" aria-hidden="true">
-            <i class="fas fa-user"></i>
+            <i class="fas fa-user" aria-hidden="true"></i>
         </div>
         <div class="sidebar-user__info">
             <span class="sidebar-user__name"<?= !empty($displayNameFull) ? ' title="' . Html::encode($displayNameFull) . '"' : '' ?>><?= Html::encode($displayName) ?></span>
@@ -119,7 +126,9 @@ $showAdminSection = $isAdmin;
                 <li class="sidebar-nav__item">
                     <?= $renderLink('fas fa-house', 'Главная', ['/site/index'], ['site/index']) ?>
                 </li>
-                <div class="sidebar-nav__divider" role="separator" aria-hidden="true"></div>
+                <li class="sidebar-nav__section-item" role="presentation">
+                    <div class="sidebar-nav__divider" role="separator" aria-hidden="true"></div>
+                </li>
             <?php endif; ?>
             <?php if ($showEquipmentSection): ?>
                 <?= $renderSection('Техника') ?>
@@ -131,6 +140,9 @@ $showAdminSection = $isAdmin;
                 </li>
                 <li class="sidebar-nav__item">
                     <?= $renderLink('fas fa-truck', 'Поставки', ['/delivery/index'], ['delivery']) ?>
+                </li>
+                <li class="sidebar-nav__item">
+                    <?= $renderLink('fas fa-barcode', 'Инвентаризация', ['/inventory/index'], ['inventory']) ?>
                 </li>
                 <li class="sidebar-nav__item">
                     <?= $renderLink('fas fa-route', 'История перемещений', ['/tasks/movement-history'], ['tasks/movement-history']) ?>
@@ -196,15 +208,35 @@ $showAdminSection = $isAdmin;
     </div>
 
     <div class="sidebar-footer">
+        <div class="sidebar-prefs" role="group" aria-label="Настройки отображения">
+            <button type="button"
+                    class="btn btn-sidebar-pref"
+                    data-ias-toggle-density
+                    aria-pressed="false"
+                    aria-label="Переключить на компактную плотность"
+                    title="Плотность: Комфортно">
+                <i class="fas fa-compress-alt" aria-hidden="true" data-ias-density-icon></i>
+                <span class="sidebar-footer__text" data-ias-density-label>Комфортно</span>
+            </button>
+            <button type="button"
+                    class="btn btn-sidebar-pref"
+                    data-ias-toggle-theme
+                    aria-pressed="false"
+                    aria-label="Переключить на тёмную тему"
+                    title="Тема: Светлая">
+                <i class="fas fa-moon" aria-hidden="true" data-ias-theme-icon></i>
+                <span class="sidebar-footer__text" data-ias-theme-label>Светлая</span>
+            </button>
+        </div>
         <?php if ($isGuest): ?>
             <?= Html::a(
-                '<i class="fas fa-right-to-bracket"></i><span class="sidebar-footer__text">Войти</span>',
+                '<i class="fas fa-right-to-bracket" aria-hidden="true"></i><span class="sidebar-footer__text">Войти</span>',
                 ['/site/login'],
                 ['class' => 'btn btn-sidebar-login w-100', 'encode' => false]
             ) ?>
         <?php else: ?>
             <?= Html::a(
-                '<i class="fas fa-right-from-bracket"></i><span class="sidebar-footer__text">Выйти</span>',
+                '<i class="fas fa-right-from-bracket" aria-hidden="true"></i><span class="sidebar-footer__text">Выйти</span>',
                 ['/site/logout'],
                 [
                     'class' => 'btn btn-sidebar-logout w-100',

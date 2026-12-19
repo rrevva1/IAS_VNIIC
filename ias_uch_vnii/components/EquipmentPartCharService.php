@@ -217,7 +217,7 @@ class EquipmentPartCharService
 
     private function resolvePartCharEquipmentIdColumn(): string
     {
-        $schema = Yii::$app->db->getTableSchema('part_char_values', true);
+        $schema = Yii::$app->db->getTableSchema('part_char_values', false);
         if ($schema && isset($schema->columns['equipment_id'])) {
             return 'equipment_id';
         }

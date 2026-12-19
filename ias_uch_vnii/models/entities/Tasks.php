@@ -40,6 +40,10 @@ class Tasks extends ActiveRecord
     public const CATEGORY_PHONE_DIRECTORY_UPDATE = 'phone_directory_update';
     public const CATEGORY_GENERAL = 'general';
 
+    public const SCENARIO_USER_CREATE = 'userCreate';
+    public const SCENARIO_USER_UPDATE = 'userUpdate';
+    public const SCENARIO_SUPPORT_UPDATE = 'supportUpdate';
+
     public $uploadFiles;
     /** @var array ID выбранных активов (для формы) */
     public $equipment_ids = [];
@@ -115,9 +119,28 @@ class Tasks extends ActiveRecord
             [['status_id'], 'exist', 'targetClass' => DicTaskStatus::class, 'targetAttribute' => ['status_id' => 'id']],
             [['requester_id'], 'exist', 'targetClass' => Users::class, 'targetAttribute' => ['requester_id' => 'id']],
             [['executor_id'], 'exist', 'targetClass' => Users::class, 'targetAttribute' => ['executor_id' => 'id'], 'skipOnEmpty' => true],
-            [['uploadFiles'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, gif, pdf, doc, docx, xls, xlsx, txt', 'maxFiles' => 10],
+            [['uploadFiles'], 'file', 'skipOnEmpty' => true, 'extensions' => 'png, jpg, jpeg, gif, pdf, doc, docx, xls, xlsx, txt', 'maxFiles' => 10, 'maxSize' => 15 * 1024 * 1024],
             [['equipment_ids'], 'each', 'rule' => ['integer']],
         ];
+    }
+
+    public function scenarios()
+    {
+        $scenarios = parent::scenarios();
+        $userFields = [
+            'title',
+            'description',
+            'contact_phone',
+            'room_number',
+            'request_category',
+            'uploadFiles',
+            'equipment_ids',
+        ];
+        $scenarios[self::SCENARIO_USER_CREATE] = $userFields;
+        $scenarios[self::SCENARIO_USER_UPDATE] = $userFields;
+        $scenarios[self::SCENARIO_SUPPORT_UPDATE] = array_merge($userFields, ['comment', 'priority']);
+
+        return $scenarios;
     }
 
     public function attributeLabels()

@@ -58,15 +58,18 @@ class EquipmentReplacementService
         $baseQuery = Equipment::find()
             ->alias('e')
             ->innerJoin(['l' => Location::tableName()], 'l.id = e.location_id')
+            ->innerJoin(['ds' => DicEquipmentStatus::tableName()], 'ds.id = e.status_id')
             ->with(['location', 'equipmentStatus'])
             ->where([
                 'e.is_deleted' => false,
                 'e.is_archived' => false,
                 'l.location_type' => 'склад',
+                'ds.is_final' => false,
+                'ds.status_code' => ['in_stock', 'in_use'],
             ])
             ->andWhere(['e.responsible_user_id' => null]);
 
-        if (Yii::$app->db->getTableSchema('equipment_links', true) !== null) {
+        if (Yii::$app->db->getTableSchema('equipment_links', false) !== null) {
             $baseQuery->andWhere(['not exists', $linkedChildExists]);
         }
 
@@ -154,39 +157,6 @@ class EquipmentReplacementService
             }
         }
 
-        $old = Equipment::findOne($oldEquipmentId);
-        $new = Equipment::findOne($newEquipmentId);
-        if ($old === null || $old->is_deleted || $old->is_archived) {
-            return ['success' => false, 'message' => 'Заменяемая техника не найдена.'];
-        }
-        if ($new === null || $new->is_deleted || $new->is_archived) {
-            return ['success' => false, 'message' => 'Техника со склада не найдена.'];
-        }
-        if (EquipmentKitHelper::isEquipmentOnWarehouse($old)) {
-            return ['success' => false, 'message' => 'Заменяемая техника уже находится на складе.'];
-        }
-        if (!EquipmentKitHelper::isEquipmentOnWarehouse($new)) {
-            return ['success' => false, 'message' => 'Замена должна быть выбрана со склада.'];
-        }
-
-        $kind = $this->detectEquipmentKind($old);
-        if ($kind === null) {
-            return ['success' => false, 'message' => 'Замена доступна только для системного блока, монитора или ИБП.'];
-        }
-        if (!$this->equipmentMatchesKind($new, $kind)) {
-            return ['success' => false, 'message' => 'Тип замены со склада должен совпадать с заменяемой техникой.'];
-        }
-        if (!$this->equipmentTypeMatches($new, trim((string) $old->equipment_type), $kind)) {
-            return ['success' => false, 'message' => 'Тип техники со склада должен совпадать с типом заменяемой единицы.'];
-        }
-
-        $warehouseLocationId = $oldWarehouseLocationId !== null && $oldWarehouseLocationId > 0
-            ? $oldWarehouseLocationId
-            : (int) $new->location_id;
-        if ($warehouseLocationId <= 0 || !EquipmentKitHelper::isWarehouseLocationId($warehouseLocationId)) {
-            return ['success' => false, 'message' => 'Не удалось определить склад для старой техники.'];
-        }
-
         $inUseStatusId = DicEquipmentStatus::getDefaultId();
         $updated = 0;
         $statusChanged = 0;
@@ -194,13 +164,81 @@ class EquipmentReplacementService
 
         $transaction = Yii::$app->db->beginTransaction();
         try {
+            $this->lockEquipmentIds([$oldEquipmentId, $newEquipmentId]);
+
+            $old = Equipment::find()
+                ->where(['id' => $oldEquipmentId])
+                ->with(['location', 'equipmentStatus'])
+                ->one();
+            $new = Equipment::find()
+                ->where(['id' => $newEquipmentId])
+                ->with(['location', 'equipmentStatus'])
+                ->one();
+
+            if ($old === null || $old->is_deleted || $old->is_archived) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Заменяемая техника не найдена.'];
+            }
+            if ($this->isFinalStatus($old)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Замена списанной техники запрещена.'];
+            }
+            if ($new === null || $new->is_deleted || $new->is_archived) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Техника со склада не найдена.'];
+            }
+            if (!$this->isIssuableWarehouseStatus($new)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Техника со склада имеет недопустимый статус для выдачи.'];
+            }
+            if ($new->responsible_user_id !== null) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Техника со склада уже закреплена за пользователем.'];
+            }
+            if (Yii::$app->db->getTableSchema('equipment_links', false) !== null
+                && EquipmentLink::find()->where(['child_equipment_id' => $new->id])->exists()
+            ) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Техника со склада уже привязана к комплекту.'];
+            }
+            if (EquipmentKitHelper::isEquipmentOnWarehouse($old)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Заменяемая техника уже находится на складе.'];
+            }
+            if (!EquipmentKitHelper::isEquipmentOnWarehouse($new)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Замена должна быть выбрана со склада.'];
+            }
+
+            $kind = $this->detectEquipmentKind($old);
+            if ($kind === null) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Замена доступна только для системного блока, монитора или ИБП.'];
+            }
+            if (!$this->equipmentMatchesKind($new, $kind)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Тип замены со склада должен совпадать с заменяемой техникой.'];
+            }
+            if (!$this->equipmentTypeMatches($new, trim((string) $old->equipment_type), $kind)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Тип техники со склада должен совпадать с типом заменяемой единицы.'];
+            }
+
+            $warehouseLocationId = $oldWarehouseLocationId !== null && $oldWarehouseLocationId > 0
+                ? $oldWarehouseLocationId
+                : (int) $new->location_id;
+            if ($warehouseLocationId <= 0 || !EquipmentKitHelper::isWarehouseLocationId($warehouseLocationId)) {
+                $transaction->rollBack();
+                return ['success' => false, 'message' => 'Не удалось определить склад для старой техники.'];
+            }
+
             $oldUserId = $old->responsible_user_id !== null ? (int) $old->responsible_user_id : null;
             $oldLocationId = $old->location_id !== null ? (int) $old->location_id : null;
             $oldStatusId = $old->status_id !== null ? (int) $old->status_id : null;
 
             $parentLink = null;
             $childLinkRows = [];
-            if (Yii::$app->db->getTableSchema('equipment_links', true) !== null) {
+            if (Yii::$app->db->getTableSchema('equipment_links', false) !== null) {
                 if ($kind === self::KIND_HOST) {
                     $childLinks = EquipmentLink::find()
                         ->where(['parent_equipment_id' => $old->id])
@@ -428,10 +466,15 @@ class EquipmentReplacementService
             }
 
             $transaction->commit();
-        } catch (\Throwable $e) {
+        } catch (\DomainException $e) {
             $transaction->rollBack();
 
-            return ['success' => false, 'message' => 'Ошибка замены со склада: ' . $e->getMessage()];
+            return ['success' => false, 'message' => $e->getMessage()];
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            Yii::error('EquipmentReplacementService::replace failed: ' . $e->getMessage(), __METHOD__);
+
+            return ['success' => false, 'message' => 'Ошибка замены со склада.'];
         }
 
         return [
@@ -445,6 +488,63 @@ class EquipmentReplacementService
                 'new_equipment_id' => $newEquipmentId,
             ],
         ];
+    }
+
+    /**
+     * Пессимистическая блокировка строк equipment в детерминированном порядке ID.
+     *
+     * @param int[] $ids
+     */
+    private function lockEquipmentIds(array $ids): void
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn(int $id): bool => $id > 0
+        )));
+        sort($ids, SORT_NUMERIC);
+        if ($ids === []) {
+            return;
+        }
+
+        $placeholders = [];
+        $params = [];
+        foreach ($ids as $idx => $id) {
+            $key = ':id' . $idx;
+            $placeholders[] = $key;
+            $params[$key] = $id;
+        }
+
+        Yii::$app->db->createCommand(
+            'SELECT id FROM {{%equipment}} WHERE id IN (' . implode(', ', $placeholders) . ') ORDER BY id ASC FOR UPDATE',
+            $params
+        )->queryColumn();
+    }
+
+    private function isFinalStatus(Equipment $equipment): bool
+    {
+        $status = $equipment->equipmentStatus;
+        if ($status === null && $equipment->status_id) {
+            $status = DicEquipmentStatus::findOne((int) $equipment->status_id);
+        }
+        if ($status === null) {
+            return false;
+        }
+
+        return (bool) $status->is_final || (string) $status->status_code === 'writeoff';
+    }
+
+    private function isIssuableWarehouseStatus(Equipment $equipment): bool
+    {
+        $status = $equipment->equipmentStatus;
+        if ($status === null && $equipment->status_id) {
+            $status = DicEquipmentStatus::findOne((int) $equipment->status_id);
+        }
+        if ($status === null) {
+            return false;
+        }
+
+        return !(bool) $status->is_final
+            && in_array((string) $status->status_code, ['in_stock', 'in_use'], true);
     }
 
     public function detectEquipmentKind(Equipment $equipment): ?string
@@ -523,7 +623,7 @@ class EquipmentReplacementService
 
     private function clearHostNetworkChars(int $equipmentId): void
     {
-        if ($equipmentId <= 0 || Yii::$app->db->getTableSchema('part_char_values', true) === null) {
+        if ($equipmentId <= 0 || Yii::$app->db->getTableSchema('part_char_values', false) === null) {
             return;
         }
 
@@ -538,7 +638,7 @@ class EquipmentReplacementService
                 continue;
             }
             $eqCol = 'equipment_id';
-            $schema = Yii::$app->db->getTableSchema('part_char_values', true);
+            $schema = Yii::$app->db->getTableSchema('part_char_values', false);
             if ($schema === null || !isset($schema->columns['equipment_id'])) {
                 $eqCol = 'id_arm';
             }

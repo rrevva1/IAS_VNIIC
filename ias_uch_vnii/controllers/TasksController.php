@@ -15,16 +15,20 @@ use app\components\TaskHistoryFormatter;
 use app\models\entities\TaskHistory;
 use app\models\entities\WorkTask;
 use app\models\entities\WorkTaskAttachments;
+use app\models\entities\WorkTaskExecutor;
 use app\components\AuditLog;
 use app\components\TaskStatisticsService;
 use app\components\WorkTaskService;
 use app\components\RealtimeSyncService;
+use yii\db\Expression;
+use yii\db\Query;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\filters\VerbFilter;
 use yii\web\UploadedFile;
 use yii\web\Response;
 use yii\helpers\Json;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -41,6 +45,19 @@ class TasksController extends Controller
      */
     public function behaviors()
     {
+        $statsActions = [
+            'statistics',
+            'statistics-get-grid-data',
+            'movement-history',
+            'movement-history-get-grid-data',
+            'export-user-stats',
+            'export-executor-stats',
+            'export-user-stats-html',
+            'export-user-stats-pdf',
+            'export-executor-stats-html',
+            'export-executor-stats-pdf',
+        ];
+
         return array_merge(
             parent::behaviors(),
             [
@@ -59,18 +76,7 @@ class TasksController extends Controller
                     'class' => \yii\filters\AccessControl::class,
                     'rules' => [
                         [
-                            'actions' => [
-                                'statistics',
-                                'statistics-get-grid-data',
-                                'movement-history',
-                                'movement-history-get-grid-data',
-                                'export-user-stats',
-                                'export-executor-stats',
-                                'export-user-stats-html',
-                                'export-user-stats-pdf',
-                                'export-executor-stats-html',
-                                'export-executor-stats-pdf',
-                            ],
+                            'actions' => $statsActions,
                             'allow' => true,
                             'roles' => ['@'],
                             'matchCallback' => static function () {
@@ -78,6 +84,10 @@ class TasksController extends Controller
 
                                 return $user && $user->canAccessArm();
                             },
+                        ],
+                        [
+                            'actions' => $statsActions,
+                            'allow' => false,
                         ],
                         [
                             'allow' => true,
@@ -194,27 +204,16 @@ class TasksController extends Controller
         }
 
         $model = new Tasks();
+        $model->setScenario(Tasks::SCENARIO_USER_CREATE);
 
         if ($this->request->isPost) {
             if ($model->load($this->request->post())) {
-                // Устанавливаем автора как текущего пользователя
-                $model->requester_id = Yii::$app->user->id;
-                if (empty($model->status_id)) {
-                    $model->status_id = DicTaskStatus::getDefaultStatusId();
-                }
-                
-                // Загружаем файлы
-                Yii::info('=== КОНТРОЛЛЕР actionCreate ===', 'tasks');
-                Yii::info('$_FILES: ' . json_encode($_FILES), 'tasks');
+                $this->sanitizeTaskEquipmentIds($model);
+                // Устанавливаем автора как текущего пользователя и статус по умолчанию
+                $model->requester_id = (int) Yii::$app->user->id;
+                $model->status_id = DicTaskStatus::getDefaultStatusId();
                 
                 $model->uploadFiles = $this->resolveTaskUploadFiles($model);
-
-                Yii::info('resolveTaskUploadFiles вернул: ' . (is_array($model->uploadFiles) ? count($model->uploadFiles) : 'не массив') . ' файлов', 'tasks');
-                if (is_array($model->uploadFiles)) {
-                    foreach ($model->uploadFiles as $i => $file) {
-                        Yii::info("  Файл #{$i}: {$file->name}", 'tasks');
-                    }
-                }
                 
                 if ($model->save()) {
                     $model->uploadFiles();
@@ -268,15 +267,58 @@ class TasksController extends Controller
 
     private function getEquipmentList(): array
     {
-        $rows = Equipment::find()
+        $query = Equipment::find()
             ->where(['is_archived' => false])
-            ->orderBy(['inventory_number' => SORT_ASC])
-            ->all();
+            ->orderBy(['inventory_number' => SORT_ASC]);
+
+        $identity = Yii::$app->user->identity;
+        if (!$identity instanceof Users || !$identity->isSupportStaff()) {
+            $query->andWhere(['responsible_user_id' => (int) Yii::$app->user->id]);
+        }
+
+        $rows = $query->all();
         $list = [];
         foreach ($rows as $e) {
             $list[$e->id] = $e->inventory_number . ' — ' . ($e->name ?: 'Без названия');
         }
         return $list;
+    }
+
+    /**
+     * Для обычного пользователя оставляет только технику, закреплённую за ним.
+     */
+    private function sanitizeTaskEquipmentIds(Tasks $model): void
+    {
+        $identity = Yii::$app->user->identity;
+        if ($identity instanceof Users && $identity->isSupportStaff()) {
+            return;
+        }
+
+        if (!is_array($model->equipment_ids) || $model->equipment_ids === []) {
+            $model->equipment_ids = [];
+            return;
+        }
+
+        $requestedIds = array_values(array_unique(array_filter(
+            array_map('intval', $model->equipment_ids),
+            static fn (int $id): bool => $id > 0
+        )));
+
+        if ($requestedIds === []) {
+            $model->equipment_ids = [];
+            return;
+        }
+
+        $allowedIds = Equipment::find()
+            ->select('id')
+            ->where([
+                'id' => $requestedIds,
+                'responsible_user_id' => (int) Yii::$app->user->id,
+                'is_archived' => false,
+            ])
+            ->column();
+
+        $model->equipment_ids = array_map('intval', $allowedIds);
     }
 
     /**
@@ -355,37 +397,24 @@ class TasksController extends Controller
         }
 
         $model = new Tasks();
+        $model->setScenario(Tasks::SCENARIO_USER_CREATE);
 
         /** Если это POST запрос (отправка формы) */
         if ($this->request->isPost) {
-            /** Логирование для отладки загрузки файлов (без дампа сырых данных POST) */
-            Yii::info('=== КОНТРОЛЛЕР actionCreateModal (POST) ===', 'tasks');
-            Yii::info('POST ключи: ' . implode(', ', array_keys($this->request->post())), 'tasks');
-            Yii::info('$_FILES ключи: ' . implode(', ', array_keys($_FILES)), 'tasks');
-            
             if ($model->load($this->request->post())) {
-                $model->requester_id = Yii::$app->user->id;
-                if (empty($model->status_id)) {
-                    $model->status_id = DicTaskStatus::getDefaultStatusId();
-                }
+                $this->sanitizeTaskEquipmentIds($model);
+                $model->requester_id = (int) Yii::$app->user->id;
+                $model->status_id = DicTaskStatus::getDefaultStatusId();
                 
                 /** Загружаем файлы из запроса */
                 $model->uploadFiles = $this->resolveTaskUploadFiles($model);
-
-                /** Логируем информацию о файлах для отладки */
-                Yii::info('Загружено файлов: ' . (is_array($model->uploadFiles) ? count($model->uploadFiles) : 0), 'tasks');
-                if (is_array($model->uploadFiles)) {
-                    foreach ($model->uploadFiles as $i => $file) {
-                        Yii::info("Файл #{$i}: {$file->name} ({$file->size} bytes)", 'tasks');
-                    }
-                }
                 
                 if ($model->save()) {
                     /** Загружаем файлы после сохранения задачи */
-                    $uploadResult = $model->uploadFiles();
-                    Yii::info("Результат загрузки файлов: " . ($uploadResult ? 'успешно' : 'ошибка'), 'tasks');
+                    $model->uploadFiles();
 
                     $this->ensureLinkedWorkTask($model);
+                    AuditLog::log('task.create', 'task', $model->id, 'success');
 
                     /** Возвращаем JSON ответ об успехе */
                     Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -439,17 +468,21 @@ class TasksController extends Controller
             throw new \yii\web\ForbiddenHttpException('Нет доступа к этой заявке.');
         }
 
+        $canEditExecutorComment = $this->canUserEditExecutorComment();
+        $model->setScenario($canEditExecutorComment ? Tasks::SCENARIO_SUPPORT_UPDATE : Tasks::SCENARIO_USER_UPDATE);
+
         if ($this->request->isPost) {
             $oldComment = $model->comment;
             $post = $this->request->post();
-            if (!$this->canUserEditExecutorComment()) {
+            if (!$canEditExecutorComment) {
                 unset($post['Tasks']['comment']);
             }
             if ($model->load($post)) {
+                $this->sanitizeTaskEquipmentIds($model);
                 $model->uploadFiles = $this->resolveTaskUploadFiles($model);
                 if ($model->save()) {
                     $model->uploadFiles();
-                    if ($this->canUserEditExecutorComment() && (string) $model->comment !== (string) $oldComment) {
+                    if ($canEditExecutorComment && (string) $model->comment !== (string) $oldComment) {
                         TaskHistory::log($model->id, 'comment', (string) $oldComment, (string) $model->comment);
                     }
                     AuditLog::log('task.update', 'task', $model->id, 'success');
@@ -499,17 +532,21 @@ class TasksController extends Controller
         if (!$this->canUserAccessTask($model)) {
             throw new \yii\web\ForbiddenHttpException('Нет доступа к этой заявке.');
         }
+        $canEditExecutorComment = $this->canUserEditExecutorComment();
+        $model->setScenario($canEditExecutorComment ? Tasks::SCENARIO_SUPPORT_UPDATE : Tasks::SCENARIO_USER_UPDATE);
+
         if ($this->request->isPost) {
             $oldComment = $model->comment;
             $post = $this->request->post();
-            if (!$this->canUserEditExecutorComment()) {
+            if (!$canEditExecutorComment) {
                 unset($post['Tasks']['comment']);
             }
             if ($model->load($post)) {
+                $this->sanitizeTaskEquipmentIds($model);
                 $model->uploadFiles = $this->resolveTaskUploadFiles($model);
                 if ($model->save()) {
                     $model->uploadFiles();
-                    if ($this->canUserEditExecutorComment() && (string) $model->comment !== (string) $oldComment) {
+                    if ($canEditExecutorComment && (string) $model->comment !== (string) $oldComment) {
                         TaskHistory::log($model->id, 'comment', (string) $oldComment, (string) $model->comment);
                     }
                     AuditLog::log('task.update', 'task', $model->id, 'success');
@@ -658,17 +695,26 @@ class TasksController extends Controller
         if (!$this->canUserAccessTask($model)) {
             throw new \yii\web\ForbiddenHttpException('Нет доступа к этой заявке.');
         }
-        $attachment = DeskAttachments::findOne($attachmentId);
-        if ($attachment) {
-            $model->removeAttachment($attachmentId);
-            $model->save(false);
-            $attachment->delete();
-            AuditLog::log('attachment.delete', 'attachment', $attachmentId, 'success', ['task_id' => $model->id]);
-            Yii::$app->session->setFlash('success', 'Вложение успешно удалено.');
-        } else {
-            Yii::$app->session->setFlash('error', 'Вложение не найдено.');
+        $isLinked = TaskAttachments::find()
+            ->where([
+                'task_id' => (int) $model->id,
+                'attachment_id' => (int) $attachmentId,
+            ])
+            ->exists();
+        if (!$isLinked) {
+            throw new NotFoundHttpException('Вложение не найдено.');
         }
-        
+        $attachment = DeskAttachments::findOne((int) $attachmentId);
+        if (!$attachment) {
+            throw new NotFoundHttpException('Вложение не найдено.');
+        }
+
+        $model->removeAttachment((int) $attachmentId);
+        $model->save(false);
+        $attachment->delete();
+        AuditLog::log('attachment.delete', 'attachment', (int) $attachmentId, 'success', ['task_id' => (int) $model->id]);
+        Yii::$app->session->setFlash('success', 'Вложение успешно удалено.');
+
         return $this->redirect(['view', 'id' => $taskId]);
     }
 
@@ -757,9 +803,11 @@ class TasksController extends Controller
         if (!$this->canAccessAttachment((int) $attachmentId)) {
             throw new \yii\web\ForbiddenHttpException('Нет доступа к этому вложению.');
         }
+        $safeName = $this->sanitizeContentDispositionFilename((string) $attachment->original_name);
         $response = Yii::$app->response;
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        return $response->sendFile($attachment->getFullPath(), $attachment->original_name);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response->sendFile($attachment->getFullPath(), $safeName);
     }
 
     /**
@@ -790,16 +838,17 @@ class TasksController extends Controller
             'svg' => 'image/svg+xml',
         ];
         $mimeType = $mimeTypes[$extension] ?? 'application/octet-stream';
+        $safeName = $this->sanitizeContentDispositionFilename((string) $attachment->original_name);
         $response = Yii::$app->response;
         $response->headers->set('Content-Type', $mimeType);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->headers->set('Cache-Control', 'private, no-store');
         if ($forceDownload) {
-            $response->headers->set('Content-Disposition', 'attachment; filename="' . $attachment->original_name . '"');
-            return $response->sendFile($attachment->getFullPath(), $attachment->original_name);
+            $response->headers->set('Content-Disposition', 'attachment; filename="' . $safeName . '"');
+            return $response->sendFile($attachment->getFullPath(), $safeName);
         }
-        $response->headers->set('Content-Disposition', 'inline; filename="' . $attachment->original_name . '"');
-        $response->headers->set('Cache-Control', 'public, max-age=3600');
-        return $response->sendFile($attachment->getFullPath(), $attachment->original_name, ['inline' => true]);
+        $response->headers->set('Content-Disposition', 'inline; filename="' . $safeName . '"');
+        return $response->sendFile($attachment->getFullPath(), $safeName, ['inline' => true]);
     }
 
     /**
@@ -816,9 +865,11 @@ class TasksController extends Controller
         if (!$this->canAccessAttachment((int) $id)) {
             throw new \yii\web\ForbiddenHttpException('Нет доступа к этому вложению.');
         }
+        $safeName = $this->sanitizeContentDispositionFilename((string) $attachment->original_name);
         $response = Yii::$app->response;
         $response->headers->set('X-Content-Type-Options', 'nosniff');
-        return $response->sendFile($attachment->getFullPath(), $attachment->original_name);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        return $response->sendFile($attachment->getFullPath(), $safeName);
     }
 
     /**
@@ -939,10 +990,11 @@ class TasksController extends Controller
                 'success' => false,
                 'message' => 'Ошибка при назначении исполнителя.',
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Yii::error('TasksController::actionAssignExecutor: ' . $e->getMessage(), 'tasks');
             return [
                 'success' => false,
-                'message' => 'Ошибка сервера: ' . $e->getMessage(),
+                'message' => 'Внутренняя ошибка сервера.',
             ];
         }
     }
@@ -987,10 +1039,11 @@ class TasksController extends Controller
                 'success' => false,
                 'message' => 'Ошибка при обновлении комментария.'
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Yii::error('TasksController::actionUpdateComment: ' . $e->getMessage(), 'tasks');
             return [
                 'success' => false,
-                'message' => 'Ошибка сервера: ' . $e->getMessage()
+                'message' => 'Внутренняя ошибка сервера.',
             ];
         }
     }
@@ -1152,10 +1205,12 @@ class TasksController extends Controller
                 'data' => $data,
                 'total' => count($data),
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Yii::error('TasksController::actionGetGridData: ' . $e->getMessage(), 'tasks');
             return [
                 'success' => false,
-                'error' => $e->getMessage(),
+                'error' => 'Внутренняя ошибка сервера.',
+                'message' => 'Внутренняя ошибка сервера.',
                 'data' => [],
                 'total' => 0,
             ];
@@ -1172,58 +1227,101 @@ class TasksController extends Controller
         try {
             $searchModel = new TasksSearch();
             $dataProvider = $searchModel->search($this->request->queryParams);
-            $dataProvider->pagination = false;
-            $models = $dataProvider->models;
 
-            $fingerprints = [];
-            foreach ($models as $model) {
-                $fingerprints[] = $this->buildTaskPollFingerprint($model);
-            }
-            $version = RealtimeSyncService::hashFingerprints($fingerprints);
+            $fastVersion = $this->computeTasksFastPollVersion($dataProvider->query);
             $clientVersion = trim((string) $this->request->get('version', ''));
+            if ($clientVersion === '') {
+                $clientVersion = trim((string) $this->request->get('clientVersion', ''));
+            }
 
-            if ($clientVersion !== '' && hash_equals($clientVersion, $version)) {
+            if ($clientVersion !== '' && hash_equals($clientVersion, $fastVersion)) {
                 return [
                     'success' => true,
                     'changed' => false,
-                    'version' => $version,
+                    'version' => $fastVersion,
                 ];
             }
+
+            $dataProvider->pagination = false;
+            $models = $dataProvider->models;
 
             return [
                 'success' => true,
                 'changed' => true,
-                'version' => $version,
+                'version' => $fastVersion,
                 'data' => $this->serializeTasksForGrid($models),
                 'total' => count($models),
             ];
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Yii::error('TasksController::actionPollChanges: ' . $e->getMessage(), 'tasks');
             return [
                 'success' => false,
                 'changed' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Внутренняя ошибка сервера.',
             ];
         }
     }
 
-    private function buildTaskPollFingerprint(Tasks $model): string
+    /**
+     * Вычисляет быструю версию выборки заявок на уровне SQL-агрегатов без гидрации моделей и связей.
+     *
+     * @param \yii\db\ActiveQuery $baseQuery
+     */
+    private function computeTasksFastPollVersion($baseQuery): string
     {
-        $parts = [
-            (int) $model->id,
-            (string) ($model->updated_at ?? ''),
-            (int) $model->status_id,
-            (int) ($model->executor_id ?? 0),
-        ];
+        $fastQuery = clone $baseQuery;
+        $fastQuery->with = [];
+        $fastQuery->orderBy(null)->limit(null)->offset(null);
 
-        $workTask = $model->linkedWorkTask;
-        if ($workTask !== null) {
-            $parts[] = (string) ($workTask->updated_at ?? '');
-            $parts[] = (string) ($workTask->status_changed_at ?? '');
-            $parts[] = (int) $workTask->status_id;
-            $parts[] = implode(',', $workTask->getExecutorIds());
-        }
+        $taskAgg = $fastQuery
+            ->select([
+                'cnt' => new Expression('COUNT(tasks.id)'),
+                'max_updated' => new Expression("COALESCE(MAX(tasks.updated_at)::text, '')"),
+                'max_id' => new Expression('COALESCE(MAX(tasks.id), 0)'),
+                'status_sum' => new Expression('COALESCE(SUM(tasks.status_id), 0)'),
+                'exec_sum' => new Expression('COALESCE(SUM(COALESCE(tasks.executor_id, 0)), 0)'),
+            ])
+            ->createCommand()
+            ->queryOne();
 
-        return implode(':', $parts);
+        $workTaskAgg = (new Query())
+            ->select([
+                'cnt' => new Expression('COUNT(*)'),
+                'max_updated' => new Expression("COALESCE(MAX(updated_at)::text, '')"),
+                'max_status_changed' => new Expression("COALESCE(MAX(status_changed_at)::text, '')"),
+                'max_id' => new Expression('COALESCE(MAX(id), 0)'),
+                'status_sum' => new Expression('COALESCE(SUM(status_id), 0)'),
+            ])
+            ->from(WorkTask::tableName())
+            ->where(['is_deleted' => false])
+            ->andWhere(['not', ['request_task_id' => null]])
+            ->one();
+
+        $workExecAgg = (new Query())
+            ->select([
+                'cnt' => new Expression('COUNT(*)'),
+                'max_id' => new Expression('COALESCE(MAX(id), 0)'),
+                'user_sum' => new Expression('COALESCE(SUM(user_id), 0)'),
+            ])
+            ->from(WorkTaskExecutor::tableName())
+            ->one();
+
+        return hash('sha256', implode('|', [
+            'tasks_fast_v1',
+            (int) ($taskAgg['cnt'] ?? 0),
+            (string) ($taskAgg['max_updated'] ?? ''),
+            (int) ($taskAgg['max_id'] ?? 0),
+            (int) ($taskAgg['status_sum'] ?? 0),
+            (int) ($taskAgg['exec_sum'] ?? 0),
+            (int) ($workTaskAgg['cnt'] ?? 0),
+            (string) ($workTaskAgg['max_updated'] ?? ''),
+            (string) ($workTaskAgg['max_status_changed'] ?? ''),
+            (int) ($workTaskAgg['max_id'] ?? 0),
+            (int) ($workTaskAgg['status_sum'] ?? 0),
+            (int) ($workExecAgg['cnt'] ?? 0),
+            (int) ($workExecAgg['max_id'] ?? 0),
+            (int) ($workExecAgg['user_sum'] ?? 0),
+        ]));
     }
 
     /**
@@ -1320,10 +1418,11 @@ class TasksController extends Controller
         foreach ($userStats as $stat) {
             $user = Users::findOne($stat['requester_id']);
             $percentage = $totalTasks > 0 ? round(($stat['count'] / $totalTasks) * 100, 2) : 0;
-            
-            $sheet->setCellValue('A' . $row, $user ? $user->full_name : 'Неизвестный пользователь');
-            $sheet->setCellValue('B' . $row, $stat['count']);
-            $sheet->setCellValue('C' . $row, $percentage . '%');
+
+            $userName = $this->sanitizeSpreadsheetCell($user ? (string) $user->full_name : 'Неизвестный пользователь');
+            $sheet->setCellValueExplicit('A' . $row, $userName, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('B' . $row, (string) (int) $stat['count'], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('C' . $row, $this->sanitizeSpreadsheetCell($percentage . '%'), DataType::TYPE_STRING);
             $row++;
         }
 
@@ -1414,10 +1513,11 @@ class TasksController extends Controller
         foreach ($executorStats as $stat) {
             $executor = Users::findOne($stat['executor_id']);
             $percentage = $totalCompletedTasks > 0 ? round(($stat['count'] / $totalCompletedTasks) * 100, 2) : 0;
-            
-            $sheet->setCellValue('A' . $row, $executor ? $executor->full_name : 'Неизвестный исполнитель');
-            $sheet->setCellValue('B' . $row, $stat['count']);
-            $sheet->setCellValue('C' . $row, $percentage . '%');
+
+            $executorName = $this->sanitizeSpreadsheetCell($executor ? (string) $executor->full_name : 'Неизвестный исполнитель');
+            $sheet->setCellValueExplicit('A' . $row, $executorName, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('B' . $row, (string) (int) $stat['count'], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit('C' . $row, $this->sanitizeSpreadsheetCell($percentage . '%'), DataType::TYPE_STRING);
             $row++;
         }
 
@@ -1551,7 +1651,11 @@ class TasksController extends Controller
         $html = $this->renderPartial('statistics-export-html', array_merge($data, ['forPdf' => true]));
 
         if (class_exists(\Dompdf\Dompdf::class)) {
-            $dompdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false]);
+            $dompdf = new \Dompdf\Dompdf([
+                'isRemoteEnabled' => false,
+                'isPhpEnabled' => false,
+                'chroot' => Yii::getAlias('@app/views/tasks'),
+            ]);
             $dompdf->loadHtml($html, 'UTF-8');
             $dompdf->setPaper('A4', 'portrait');
             $dompdf->render();
@@ -1589,7 +1693,11 @@ class TasksController extends Controller
         $html = $this->renderPartial('statistics-export-html', array_merge($data, ['forPdf' => true]));
 
         if (class_exists(\Dompdf\Dompdf::class)) {
-            $dompdf = new \Dompdf\Dompdf(['isRemoteEnabled' => false]);
+            $dompdf = new \Dompdf\Dompdf([
+                'isRemoteEnabled' => false,
+                'isPhpEnabled' => false,
+                'chroot' => Yii::getAlias('@app/views/tasks'),
+            ]);
             $dompdf->loadHtml($html, 'UTF-8');
             $dompdf->setPaper('A4', 'portrait');
             $dompdf->render();
@@ -1653,14 +1761,38 @@ class TasksController extends Controller
                 'total' => count($data),
             ];
             
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Yii::error('Ошибка получения техники пользователя: ' . $e->getMessage(), 'equipment');
             return [
                 'success' => false,
-                'message' => 'Ошибка загрузки данных: ' . $e->getMessage(),
+                'message' => 'Внутренняя ошибка сервера.',
                 'data' => [],
             ];
         }
+    }
+
+    /**
+     * Санитизация имени файла для заголовка Content-Disposition (защита от инъекции заголовков и path traversal).
+     */
+    private function sanitizeContentDispositionFilename(string $filename): string
+    {
+        $filename = basename($filename);
+        $filename = preg_replace('/[\r\n\x00"\\\\\/]+/', '_', $filename) ?? 'attachment';
+        $filename = trim($filename);
+
+        return $filename !== '' ? $filename : 'attachment';
+    }
+
+    /**
+     * Защита от CSV/Excel formula injection (=, +, -, @, TAB, CR).
+     */
+    private function sanitizeSpreadsheetCell(string $value): string
+    {
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     /**

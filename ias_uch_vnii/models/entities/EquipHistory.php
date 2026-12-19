@@ -5,6 +5,8 @@ namespace app\models\entities;
 use app\models\dictionaries\DicEquipmentStatus;
 use Yii;
 use yii\db\ActiveRecord;
+use yii\db\Expression;
+use yii\db\Query;
 use yii\helpers\Json;
 
 /**
@@ -273,11 +275,23 @@ class EquipHistory extends ActiveRecord
             return [];
         }
 
-        $events = self::find()
+        $normalizedOldObjSql = "CASE"
+            . " WHEN jsonb_typeof(old_value) = 'object' THEN old_value"
+            . " WHEN jsonb_typeof(old_value) = 'string' AND LEFT(TRIM(old_value #>> '{}'), 1) = '{' THEN (old_value #>> '{}')::jsonb"
+            . " ELSE NULL"
+            . " END";
+
+        $rows = (new Query())
+            ->select(new Expression("DISTINCT ON (equipment_id) equipment_id, ({$normalizedOldObjSql}) AS old_value"))
+            ->from(self::tableName())
             ->where([
                 'equipment_id' => $ids,
                 'event_type' => ['assign', 'unassign'],
             ])
+            ->andWhere(['not', ['old_value' => null]])
+            ->andWhere(new Expression(
+                "COALESCE(NULLIF(TRIM(({$normalizedOldObjSql})->>'responsible_user_id'), ''), '0') ~ '^[1-9][0-9]*$'"
+            ))
             ->orderBy([
                 'equipment_id' => SORT_ASC,
                 'changed_at' => SORT_DESC,
@@ -286,26 +300,47 @@ class EquipHistory extends ActiveRecord
             ->all();
 
         $result = [];
-        $resolved = [];
+        $unresolvedUserIds = [];
+        $pendingByEquipment = [];
 
-        foreach ($events as $event) {
-            if (!$event instanceof self) {
-                continue;
-            }
-            $equipmentId = (int) $event->equipment_id;
-            if (isset($resolved[$equipmentId])) {
+        foreach ($rows as $row) {
+            $equipmentId = (int) ($row['equipment_id'] ?? 0);
+            if ($equipmentId <= 0) {
                 continue;
             }
 
-            $old = self::decodeValue($event->old_value);
+            $old = self::decodeValue($row['old_value'] ?? null);
             $oldId = self::normalizeId(is_array($old) ? ($old['responsible_user_id'] ?? null) : null);
             if ($oldId === null) {
                 continue;
             }
 
-            // Последнее событие с прежним ответственным: unassign или смена assign A→B.
-            $result[$equipmentId] = self::pickLabel($old, 'responsible_user_name', 'responsible_user_id', 'не назначен');
-            $resolved[$equipmentId] = true;
+            if (is_array($old) && !empty($old['responsible_user_name'])) {
+                $result[$equipmentId] = (string) $old['responsible_user_name'];
+            } else {
+                $pendingByEquipment[$equipmentId] = $oldId;
+                $unresolvedUserIds[$oldId] = $oldId;
+            }
+        }
+
+        if ($unresolvedUserIds !== []) {
+            $userRows = Users::find()
+                ->select(['id', 'full_name', 'email'])
+                ->where(['id' => array_values($unresolvedUserIds)])
+                ->asArray()
+                ->all();
+            $namesByUserId = [];
+            foreach ($userRows as $u) {
+                $uid = (int) ($u['id'] ?? 0);
+                if ($uid <= 0) {
+                    continue;
+                }
+                $name = trim((string) (($u['full_name'] ?? '') ?: ($u['email'] ?? '')));
+                $namesByUserId[$uid] = $name !== '' ? $name : ('ID ' . $uid);
+            }
+            foreach ($pendingByEquipment as $equipmentId => $uid) {
+                $result[$equipmentId] = $namesByUserId[$uid] ?? ('ID ' . $uid);
+            }
         }
 
         return $result;

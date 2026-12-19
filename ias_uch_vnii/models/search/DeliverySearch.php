@@ -35,7 +35,8 @@ class DeliverySearch extends Model
             ->with(['warehouseLocation', 'createdByUser']);
 
         if ($this->supplier !== null && trim($this->supplier) !== '') {
-            $query->andWhere(['ilike', 'd.supplier', trim($this->supplier)]);
+            $supplierTerm = '%' . self::escapeLikeValue(trim($this->supplier)) . '%';
+            $query->andWhere(['ilike', 'd.supplier', $supplierTerm, false]);
         }
 
         if ($this->status !== null && $this->status !== '') {
@@ -43,7 +44,7 @@ class DeliverySearch extends Model
         }
 
         if ($this->q !== null && trim($this->q) !== '') {
-            $term = '%' . str_replace(['%', '_'], ['\\%', '\\_'], trim($this->q)) . '%';
+            $term = '%' . self::escapeLikeValue(trim($this->q)) . '%';
             $query->andWhere(['or',
                 ['ilike', 'd.name', $term, false],
                 ['ilike', 'd.supplier', $term, false],
@@ -72,6 +73,14 @@ class DeliverySearch extends Model
     }
 
     /**
+     * Экранирует спецсимволы LIKE/ILIKE (\, %, _) перед подстановкой в шаблон.
+     */
+    private static function escapeLikeValue(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
+    }
+
+    /**
      * Сводка по поставке для грида.
      *
      * @return array<string, int>
@@ -95,5 +104,59 @@ class DeliverySearch extends Model
             'without_inventory' => (int) ($row['without_inventory'] ?? 0),
             'without_serial' => (int) ($row['without_serial'] ?? 0),
         ];
+    }
+
+    /**
+     * Пакетная сводка по поставкам для грида (1 SQL с GROUP BY delivery_id).
+     *
+     * @param int[] $deliveryIds
+     * @return array<int, array{units_total: int, without_inventory: int, without_serial: int}>
+     */
+    public static function getDeliveryStatsBatch(array $deliveryIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $deliveryIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = EquipmentDeliveryUnit::find()
+            ->alias('u')
+            ->innerJoin(['l' => EquipmentDeliveryLine::tableName()], 'l.id = u.line_id')
+            ->where(['l.delivery_id' => $ids])
+            ->select([
+                'delivery_id' => 'l.delivery_id',
+                'units_total' => new Expression('COUNT(*)'),
+                'without_inventory' => new Expression("SUM(CASE WHEN COALESCE(TRIM(u.inventory_number), '') = '' THEN 1 ELSE 0 END)"),
+                'without_serial' => new Expression("SUM(CASE WHEN COALESCE(TRIM(u.serial_number), '') = '' THEN 1 ELSE 0 END)"),
+            ])
+            ->groupBy('l.delivery_id')
+            ->asArray()
+            ->all();
+
+        $result = [];
+        foreach ($ids as $id) {
+            $result[$id] = [
+                'units_total' => 0,
+                'without_inventory' => 0,
+                'without_serial' => 0,
+            ];
+        }
+
+        foreach ($rows as $row) {
+            $deliveryId = (int) ($row['delivery_id'] ?? 0);
+            if ($deliveryId <= 0) {
+                continue;
+            }
+            $result[$deliveryId] = [
+                'units_total' => (int) ($row['units_total'] ?? 0),
+                'without_inventory' => (int) ($row['without_inventory'] ?? 0),
+                'without_serial' => (int) ($row['without_serial'] ?? 0),
+            ];
+        }
+
+        return $result;
     }
 }

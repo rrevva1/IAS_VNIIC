@@ -1,4 +1,11 @@
+Options -Indexes
+
 RewriteEngine on
+
+# Блокируем прямой доступ к каталогу uploads и тестовому входному скрипту
+RewriteRule ^uploads(/|$) - [F,L,NC]
+RewriteRule ^index-test\.php$ - [F,L,NC]
+
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule . index.php [L]

@@ -59,6 +59,11 @@ $this->params['breadcrumbs'] = [];
         </div>
     </div>
 
+    <div id="uecGridErrorBanner" class="alert alert-danger d-flex align-items-center justify-content-between gap-2 mb-2" role="alert" hidden>
+        <span id="uecGridErrorText">Не удалось загрузить данные карточек.</span>
+        <button type="button" class="btn btn-sm btn-outline-danger" id="uecRetryLoad">Повторить</button>
+    </div>
+
     <div class="arm-grid-card">
         <div id="agGridUserEquipmentCardsContainer" class="ag-theme-quartz arm-grid-loading">
             <div class="arm-grid-loading__inner">
@@ -74,14 +79,15 @@ $this->params['breadcrumbs'] = [];
 
 <?php
 $this->registerJs(
-    'window.userEquipmentCardsDataUrl = ' . json_encode(Url::to(['user-equipment-cards/get-grid-data'])) . ';'
-    . 'window.userEquipmentCardsUserEquipmentUrl = ' . json_encode(Url::to(['user-equipment-cards/user-equipment', 'userId' => '__ID__'])) . ';'
-    . 'window.agGridArmViewModalUrlTemplate = ' . json_encode(Url::to(['arm/view-modal', 'id' => '__ID__'])) . ';'
-    . 'window.userEquipmentCardsTab = ' . json_encode((string) $tab) . ';'
-    . 'window.userEquipmentCardsSearch = ' . json_encode((string) $q) . ';'
+    'window.userEquipmentCardsDataUrl = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/get-grid-data'])) . ';'
+    . 'window.userEquipmentCardsUserEquipmentUrl = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/user-equipment', 'userId' => '__ID__'])) . ';'
+    . 'window.userEquipmentCardsMarkSignedUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/mark-signed', 'id' => '__ID__'])) . ';'
+    . 'window.agGridArmViewModalUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['arm/view-modal', 'id' => '__ID__'])) . ';'
+    . 'window.userEquipmentCardsTab = ' . \yii\helpers\Json::htmlEncode((string) $tab) . ';'
+    . 'window.userEquipmentCardsSearch = ' . \yii\helpers\Json::htmlEncode((string) $q) . ';'
     . 'window.userEquipmentCardsDefaultLimit = 20;'
-    . 'window.userEquipmentCardsCsrfParam = ' . json_encode(Yii::$app->request->csrfParam) . ';'
-    . 'window.userEquipmentCardsCsrfToken = ' . json_encode(Yii::$app->request->csrfToken) . ';',
+    . 'window.userEquipmentCardsCsrfParam = ' . \yii\helpers\Json::htmlEncode(Yii::$app->request->csrfParam) . ';'
+    . 'window.userEquipmentCardsCsrfToken = ' . \yii\helpers\Json::htmlEncode(Yii::$app->request->csrfToken) . ';',
     \yii\web\View::POS_HEAD
 );
 ?>

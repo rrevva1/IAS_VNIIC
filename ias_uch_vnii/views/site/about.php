@@ -7,18 +7,26 @@ use yii\helpers\Html;
 
 SectionPageAsset::register($this);
 
+$identity = Yii::$app->user->identity;
+$isAdmin = $identity instanceof \app\models\entities\Users && $identity->isAdministrator();
+
 $appName = Yii::$app->name;
 $appVersion = Yii::$app->params['appVersion'] ?? '1.0';
-$phpVersion = PHP_VERSION;
-$yiiVersion = Yii::getVersion();
-$dbDriver = Yii::$app->db->driverName ?? '—';
+$phpVersion = null;
+$yiiVersion = null;
+$dbDriver = null;
 $dbName = '—';
-try {
-    if (Yii::$app->db->driverName === 'pgsql') {
-        $dbName = Yii::$app->db->createCommand('SELECT current_database()')->queryScalar();
+if ($isAdmin) {
+    $phpVersion = PHP_VERSION;
+    $yiiVersion = Yii::getVersion();
+    $dbDriver = Yii::$app->db->driverName ?? '—';
+    try {
+        if (Yii::$app->db->driverName === 'pgsql') {
+            $dbName = Yii::$app->db->createCommand('SELECT current_database()')->queryScalar();
+        }
+    } catch (Throwable $e) {
+        // БД недоступна
     }
-} catch (Throwable $e) {
-    // БД недоступна
 }
 
 $this->title = 'О проекте';
@@ -41,6 +49,7 @@ $this->params['breadcrumbs'] = [];
                             <td class="text-muted">Версия приложения</td>
                             <td><?= Html::encode($appVersion) ?></td>
                         </tr>
+                        <?php if ($isAdmin): ?>
                         <tr>
                             <td class="text-muted">PHP</td>
                             <td><?= Html::encode($phpVersion) ?></td>
@@ -62,6 +71,7 @@ $this->params['breadcrumbs'] = [];
                             <td class="text-muted">Режим</td>
                             <td><span class="badge bg-warning text-dark">Отладка</span></td>
                         </tr>
+                        <?php endif; ?>
                         <?php endif; ?>
                     </table>
                 </div>

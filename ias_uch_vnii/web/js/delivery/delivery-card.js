@@ -68,18 +68,43 @@
         if (!message) {
             return;
         }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'success' ? 'success' : 'danger');
+            return;
+        }
         var alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
         var el = document.createElement('div');
         el.className = 'alert ' + alertClass + ' alert-dismissible fade show';
         el.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10070;min-width:280px;max-width:420px;';
         el.innerHTML = escapeHtml(message)
-            + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+            + '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>';
         document.body.appendChild(el);
         setTimeout(function() {
             if (el.parentNode) {
                 bootstrap.Alert.getOrCreateInstance(el).close();
             }
         }, 5000);
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        var text = options.message || options.title || 'Подтвердить действие?';
+        if (options.details) {
+            text += '\n\n' + options.details;
+        }
+        return Promise.resolve(window.confirm(text));
+    }
+
+    function getDeliverySummary() {
+        var root = getContentRoot();
+        var name = root ? (root.getAttribute('data-delivery-name') || '').trim() : '';
+        var rows = root ? root.querySelectorAll('.delivery-line-row') : [];
+        return {
+            name: name,
+            linesCount: rows ? rows.length : 0,
+        };
     }
 
     function escapeHtml(str) {
@@ -466,17 +491,40 @@
         var postBtn = document.getElementById('deliveryCardPostBtn');
         if (postBtn) {
             postBtn.onclick = function() {
-                if (!confirm('Провести поставку? Будут созданы карточки техники на складах, указанных в строках.')) {
-                    return;
-                }
-                postJson(apiUrl('post-delivery', currentDeliveryId), {}).then(function(res) {
-                    showToast(res.success ? 'success' : 'error', res.message);
-                    if (res.success) {
-                        reloadCard();
-                        if (typeof window.refreshDeliveryGrid === 'function') {
-                            window.refreshDeliveryGrid();
-                        }
+                var summary = getDeliverySummary();
+                var titleLabel = summary.name ? '«' + summary.name + '»' : '';
+                var detailsText = 'Необратимая операция: будут созданы карточки техники на складах, указанных в строках поставки'
+                    + (summary.linesCount > 0 ? ' (позиций: ' + summary.linesCount + ')' : '')
+                    + '. После проведения удалить поставку будет невозможно.';
+                confirmAction({
+                    title: 'Провести поставку?',
+                    message: titleLabel ? ('Провести поставку ' + titleLabel + '?') : 'Провести поставку?',
+                    details: detailsText,
+                    confirmText: 'Провести поставку',
+                    cancelText: 'Отмена',
+                    variant: 'primary',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
                     }
+                    postBtn.disabled = true;
+                    postJson(apiUrl('post-delivery', currentDeliveryId), {})
+                        .then(function(res) {
+                            showToast(res && res.success ? 'success' : 'error', (res && res.message) || 'Не удалось провести поставку.');
+                            if (res && res.success) {
+                                reloadCard();
+                                if (typeof window.refreshDeliveryGrid === 'function') {
+                                    window.refreshDeliveryGrid();
+                                }
+                            } else {
+                                postBtn.disabled = false;
+                            }
+                        })
+                        .catch(function(err) {
+                            console.error('Проведение поставки: ошибка', err);
+                            showToast('error', 'Ошибка сети при проведении поставки.');
+                            postBtn.disabled = false;
+                        });
                 });
             };
         }
@@ -484,19 +532,39 @@
         var delBtn = document.getElementById('deliveryCardDeleteBtn');
         if (delBtn) {
             delBtn.onclick = function() {
-                if (!confirm('Удалить черновик поставки?')) {
-                    return;
-                }
-                postJson(apiUrl('delete', currentDeliveryId), {}).then(function(res) {
-                    showToast(res.success ? 'success' : 'error', res.message);
-                    if (res.success) {
-                        if (cardModalInstance) {
-                            cardModalInstance.hide();
-                        }
-                        if (typeof window.refreshDeliveryGrid === 'function') {
-                            window.refreshDeliveryGrid();
-                        }
+                var summary = getDeliverySummary();
+                var titleLabel = summary.name ? '«' + summary.name + '»' : '';
+                confirmAction({
+                    title: 'Удалить черновик поставки?',
+                    message: titleLabel ? ('Удалить черновик поставки ' + titleLabel + '?') : 'Удалить черновик поставки?',
+                    details: 'Черновик и все добавленные в него позиции будут удалены без возможности восстановления.',
+                    confirmText: 'Удалить',
+                    cancelText: 'Отмена',
+                    variant: 'danger',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
                     }
+                    delBtn.disabled = true;
+                    postJson(apiUrl('delete', currentDeliveryId), {})
+                        .then(function(res) {
+                            showToast(res && res.success ? 'success' : 'error', (res && res.message) || 'Не удалось удалить поставку.');
+                            if (res && res.success) {
+                                if (cardModalInstance) {
+                                    cardModalInstance.hide();
+                                }
+                                if (typeof window.refreshDeliveryGrid === 'function') {
+                                    window.refreshDeliveryGrid();
+                                }
+                            } else {
+                                delBtn.disabled = false;
+                            }
+                        })
+                        .catch(function(err) {
+                            console.error('Удаление поставки: ошибка', err);
+                            showToast('error', 'Ошибка сети при удалении поставки.');
+                            delBtn.disabled = false;
+                        });
                 });
             };
         }
@@ -644,15 +712,33 @@
         if (delBtn) {
             delBtn.onclick = function() {
                 var lineId = document.getElementById('deliveryLineId').value;
-                if (!lineId || !confirm('Удалить строку?')) {
+                if (!lineId) {
                     return;
                 }
-                postJson(apiUrl('delete-line', currentDeliveryId), { line_id: lineId }).then(function(res) {
-                    showToast(res.success ? 'success' : 'error', res.message);
-                    if (res.success) {
-                        bootstrap.Modal.getInstance(document.getElementById('deliveryLineModal')).hide();
-                        reloadCard();
+                var lineName = (document.getElementById('deliveryLineName') || {}).value || '';
+                confirmAction({
+                    title: 'Удалить строку поставки?',
+                    message: lineName ? ('Удалить позицию «' + lineName.trim() + '» из поставки?') : 'Удалить выбранную строку поставки?',
+                    details: 'Связанные единицы черновика будут удалены.',
+                    confirmText: 'Удалить',
+                    cancelText: 'Отмена',
+                    variant: 'danger',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
                     }
+                    postJson(apiUrl('delete-line', currentDeliveryId), { line_id: lineId })
+                        .then(function(res) {
+                            showToast(res && res.success ? 'success' : 'error', (res && res.message) || 'Не удалось удалить строку.');
+                            if (res && res.success) {
+                                bootstrap.Modal.getInstance(document.getElementById('deliveryLineModal')).hide();
+                                reloadCard();
+                            }
+                        })
+                        .catch(function(err) {
+                            console.error('Удаление строки поставки: ошибка', err);
+                            showToast('error', 'Ошибка сети при удалении строки.');
+                        });
                 });
             };
         }

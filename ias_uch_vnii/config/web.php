@@ -1,25 +1,30 @@
 <?php
 
+require_once __DIR__ . '/local-env.php';
+
 $params = require __DIR__ . '/params.php';
 $db = require __DIR__ . '/db.php';
 
 $secretsFile = __DIR__ . '/secrets-local.php';
 $secrets = is_file($secretsFile) ? require $secretsFile : [];
-$cookieValidationKeyEnv = getenv('COOKIE_VALIDATION_KEY');
-$cookieValidationKey = ($cookieValidationKeyEnv !== false && $cookieValidationKeyEnv !== '')
-    ? (string) $cookieValidationKeyEnv
-    : (is_array($secrets) && isset($secrets['cookieValidationKey']) ? (string) $secrets['cookieValidationKey'] : '');
+$legacyCookieKeyEnv = getenv('COOKIE_VALIDATION_KEY');
+$legacyCookieKey = ($legacyCookieKeyEnv !== false && $legacyCookieKeyEnv !== '')
+    ? (string) $legacyCookieKeyEnv
+    : (is_array($secrets) && !empty($secrets['cookieValidationKey']) ? (string) $secrets['cookieValidationKey'] : '');
 
+$isDevEnv = defined('YII_ENV_DEV') && YII_ENV_DEV;
 $isTestEnv = defined('YII_ENV_TEST') && YII_ENV_TEST;
-if ($cookieValidationKey === '' && !$isTestEnv) {
-    throw new \RuntimeException(
-        'Не задан секретный ключ подписи cookie (COOKIE_VALIDATION_KEY). '
-        . 'Установите переменную окружения COOKIE_VALIDATION_KEY или скопируйте '
-        . 'config/secrets-local.example.php в config/secrets-local.php и укажите cookieValidationKey.'
-    );
-}
+$isProdEnv = !$isDevEnv && !$isTestEnv;
+
+$primaryCookieKeyEnv = getenv('YII_COOKIE_VALIDATION_KEY');
+$cookieValidationKey = ($primaryCookieKeyEnv === false || trim((string) $primaryCookieKeyEnv) === '') && $legacyCookieKey !== ''
+    ? $legacyCookieKey
+    : ias_get_secret('YII_COOKIE_VALIDATION_KEY', $isProdEnv);
 
 $isDebug = defined('YII_DEBUG') && YII_DEBUG;
+$isSecureCookie = !$isDevEnv
+    && !empty($_SERVER['HTTPS'])
+    && strtolower((string) $_SERVER['HTTPS']) !== 'off';
 
 $config = [
     'id' => 'basic',
@@ -42,12 +47,19 @@ $config = [
     ],
     'components' => [
         'request' => [
-            // Секретный ключ подписи cookie загружается из COOKIE_VALIDATION_KEY или config/secrets-local.php
+            // Секретный ключ подписи cookie загружается через ias_get_secret('YII_COOKIE_VALIDATION_KEY', ...)
             'cookieValidationKey' => $cookieValidationKey,
+            'trustedHosts' => ['127.0.0.1', '::1'],
         ],
         // Разные имена cookie сессии по порту: на 8080 и 8081 — отдельные сессии (две учётки в браузере).
         'session' => [
             'name' => 'PHPSESSID_' . (isset($_SERVER['SERVER_PORT']) ? $_SERVER['SERVER_PORT'] : '80'),
+            'timeout' => 3600,
+            'cookieParams' => [
+                'httpOnly' => true,
+                'secure' => $isSecureCookie,
+                'sameSite' => \yii\web\Cookie::SAME_SITE_LAX,
+            ],
         ],
         'cache' => [
             'class' => 'yii\caching\FileCache',
@@ -60,6 +72,8 @@ $config = [
             'identityCookie' => [
                 'name' => '_identity_' . (isset($_SERVER['SERVER_PORT']) ? $_SERVER['SERVER_PORT'] : '80'),
                 'httpOnly' => true,
+                'secure' => $isSecureCookie,
+                'sameSite' => \yii\web\Cookie::SAME_SITE_LAX,
             ],
         ],
         'errorHandler' => [
@@ -92,6 +106,7 @@ $config = [
                         '_SERVER.POSTGRES_PASSWORD',
                         '_SERVER.LOCAL_DB_PASSWORD',
                         '_SERVER.COOKIE_VALIDATION_KEY',
+                        '_SERVER.YII_COOKIE_VALIDATION_KEY',
                         '_SERVER.HTTP_AUTHORIZATION',
                         '_SERVER.PHP_AUTH_PW',
                         '_SERVER.HTTP_COOKIE',
@@ -134,15 +149,6 @@ $config = [
 ];
 
 if (defined('YII_ENV_DEV') && YII_ENV_DEV) {
-    // HTTPS dev-proxy (scripts/https-proxy.php) передаёт X-Forwarded-Proto с 127.0.0.1.
-    $config['components']['request']['trustedHosts'] = [
-        '127.0.0.1',
-        '::1',
-        '10.0.0.0/8',
-        '172.16.0.0/12',
-        '192.168.0.0/16',
-    ];
-
     // настройки конфигурации для 'dev' окружения (модули подключаются только если установлены)
     if (class_exists('yii\debug\Module')) {
         $config['bootstrap'][] = 'debug';

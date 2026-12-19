@@ -9,6 +9,7 @@ use yii\web\Response;
 use yii\filters\VerbFilter;
 use app\models\forms\LoginForm;
 use app\models\forms\ContactForm;
+use app\components\AuditLog;
 use app\components\DashboardAttentionService;
 use app\models\entities\Users;
 
@@ -108,15 +109,9 @@ class SiteController extends Controller
 
         $model = new LoginForm();
 
-        if ($model->load(Yii::$app->request->post())) {
-            Yii::debug('Login attempt for: ' . (string) $model->email);
-
-            if ($model->login()) {
-                Yii::debug('Login successful');
-                return $this->redirect($this->resolveHomeUrl());
-            } else {
-                Yii::debug('Login failed. Errors: ' . print_r($model->errors, true));
-            }
+        if ($model->load(Yii::$app->request->post()) && $model->login()) {
+            AuditLog::log('auth.login_success', 'user', (string) Yii::$app->user->id, 'success');
+            return $this->redirect($this->resolveHomeUrl());
         }
     
         $model->password = '';
@@ -133,6 +128,11 @@ class SiteController extends Controller
      */
     public function actionLogout()
     {
+        $userId = Yii::$app->user->id;
+        if ($userId !== null) {
+            AuditLog::log('auth.logout', 'user', (string) $userId, 'success');
+        }
+
         Yii::$app->user->logout();
 
         return $this->redirect(['login']);
@@ -164,24 +164,6 @@ class SiteController extends Controller
     public function actionAbout()
     {
         return $this->render('about');
-    }
-    
-    /**
-     * Тестирование авторизации
-     * Страница для проверки текущего авторизованного пользователя
-     * 
-     * @return string|\yii\web\Response
-     */
-    public function actionTestAuth()
-    {
-        if (Yii::$app->user->isGuest) {
-            return $this->redirect(['login']);
-        }
-        
-        $user = Yii::$app->user->identity;
-        return $this->render('test-auth', [
-            'user' => $user,
-        ]);
     }
 
     /**

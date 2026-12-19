@@ -10,6 +10,8 @@ use yii\db\ActiveRecord;
  * Модель для таблицы "equipment" (оборудование/АРМ, схема tech_accounting).
  *
  * @property int $id
+ * @property string $asset_code
+ * @property string $accounting_category
  * @property string $inventory_number
  * @property string|null $serial_number
  * @property string $name
@@ -46,6 +48,9 @@ use yii\db\ActiveRecord;
  */
 class Equipment extends ActiveRecord
 {
+    public const ACCOUNTING_CATEGORY_OS = 'os';
+    public const ACCOUNTING_CATEGORY_MC04 = 'mc04';
+
     private const PHOTO_MAX_FILES = 20;
 
     private const PHOTO_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
@@ -56,6 +61,8 @@ class Equipment extends ActiveRecord
 
     /** @var string|null */
     public $location_name = null;
+
+    private bool $_needsGeneratedAssetCode = false;
 
     public static function tableName()
     {
@@ -69,7 +76,7 @@ class Equipment extends ActiveRecord
             $integerAttrs[] = 'equipment_type_id';
         }
 
-        return [
+        $rules = [
             [['name', 'status_id'], 'required'],
             [['inventory_number'], 'required', 'when' => static function (self $model): bool {
                 return empty($model->delivery_unit_id);
@@ -95,12 +102,28 @@ class Equipment extends ActiveRecord
             [['delivery_id'], 'exist', 'targetClass' => EquipmentDelivery::class, 'targetAttribute' => ['delivery_id' => 'id'], 'skipOnEmpty' => true],
             [['delivery_unit_id'], 'exist', 'targetClass' => EquipmentDeliveryUnit::class, 'targetAttribute' => ['delivery_unit_id' => 'id'], 'skipOnEmpty' => true],
         ];
+
+        $schema = static::getTableSchema();
+        if ($schema && isset($schema->columns['asset_code'])) {
+            $rules[] = [['asset_code'], 'filter', 'filter' => [static::class, 'normalizeAssetCodeValue']];
+            $rules[] = [['asset_code'], 'string', 'max' => 32];
+            $rules[] = [['asset_code'], 'unique', 'skipOnEmpty' => true];
+        }
+        if ($schema && isset($schema->columns['accounting_category'])) {
+            $rules[] = [['accounting_category'], 'string', 'max' => 20];
+            $rules[] = [['accounting_category'], 'in', 'range' => [self::ACCOUNTING_CATEGORY_OS, self::ACCOUNTING_CATEGORY_MC04]];
+            $rules[] = [['accounting_category'], 'default', 'value' => self::ACCOUNTING_CATEGORY_OS];
+        }
+
+        return $rules;
     }
 
     public function attributeLabels()
     {
         return [
             'id' => 'Идентификатор',
+            'asset_code' => 'Код актива (штрихкод)',
+            'accounting_category' => 'Категория учёта',
             'inventory_number' => 'Инвентарный номер',
             'serial_number' => 'Серийный номер',
             'name' => 'Наименование',
@@ -199,7 +222,98 @@ class Equipment extends ActiveRecord
         $this->normalizeSerialNumberAttribute();
         $this->applyWarrantyUntilFromYears();
 
+        $schema = static::getTableSchema();
+        $this->_needsGeneratedAssetCode = false;
+
+        $category = self::ACCOUNTING_CATEGORY_OS;
+        if ($schema && isset($schema->columns['accounting_category'])) {
+            $rawCategory = trim((string) ($this->getAttribute('accounting_category') ?? ''));
+            if ($rawCategory === '' || !in_array($rawCategory, [self::ACCOUNTING_CATEGORY_OS, self::ACCOUNTING_CATEGORY_MC04], true)) {
+                $category = static::detectAccountingCategory($this->inventory_number);
+                $this->setAttribute('accounting_category', $category);
+            } else {
+                $category = $rawCategory;
+            }
+        } else {
+            $category = static::detectAccountingCategory($this->inventory_number);
+        }
+
+        if ($schema && isset($schema->columns['asset_code'])) {
+            $normalizedAssetCode = static::normalizeAssetCodeValue($this->getAttribute('asset_code'));
+            if ($normalizedAssetCode === null) {
+                if ($insert) {
+                    $this->setAttribute('asset_code', 'TMP-' . strtoupper(bin2hex(random_bytes(8))));
+                    $this->_needsGeneratedAssetCode = true;
+                } elseif (!empty($this->id)) {
+                    $this->setAttribute('asset_code', static::buildUniqueAssetCode((int) $this->id, $category));
+                }
+            } else {
+                $this->setAttribute('asset_code', $normalizedAssetCode);
+            }
+        }
+
         return true;
+    }
+
+    public function afterSave($insert, $changedAttributes)
+    {
+        parent::afterSave($insert, $changedAttributes);
+
+        if ($this->_needsGeneratedAssetCode && !empty($this->id)) {
+            $this->_needsGeneratedAssetCode = false;
+            $schema = static::getTableSchema();
+            if ($schema && isset($schema->columns['asset_code'])) {
+                $category = isset($schema->columns['accounting_category'])
+                    ? (string) ($this->getAttribute('accounting_category') ?: static::detectAccountingCategory($this->inventory_number))
+                    : static::detectAccountingCategory($this->inventory_number);
+                $generatedCode = static::buildUniqueAssetCode((int) $this->id, $category);
+                static::updateAll(['asset_code' => $generatedCode], ['id' => (int) $this->id]);
+                $this->setAttribute('asset_code', $generatedCode);
+                $this->setOldAttribute('asset_code', $generatedCode);
+            }
+        }
+
+        $significantFields = [
+            'inventory_number',
+            'serial_number',
+            'name',
+            'equipment_type',
+            'equipment_type_id',
+            'location_id',
+            'status_id',
+            'responsible_user_id',
+            'is_deleted',
+            'is_archived',
+        ];
+
+        $shouldInvalidate = $insert;
+        if (!$shouldInvalidate) {
+            foreach ($significantFields as $field) {
+                if (array_key_exists($field, $changedAttributes)) {
+                    $shouldInvalidate = true;
+                    break;
+                }
+            }
+        }
+
+        if (!$shouldInvalidate) {
+            return;
+        }
+
+        $userIds = [];
+        if ($this->responsible_user_id !== null && (int) $this->responsible_user_id > 0) {
+            $userIds[(int) $this->responsible_user_id] = (int) $this->responsible_user_id;
+        }
+        if (array_key_exists('responsible_user_id', $changedAttributes)) {
+            $oldUserId = (int) $changedAttributes['responsible_user_id'];
+            if ($oldUserId > 0) {
+                $userIds[$oldUserId] = $oldUserId;
+            }
+        }
+
+        foreach ($userIds as $userId) {
+            \app\components\UserEquipmentCardService::invalidateByUserId($userId);
+        }
     }
 
     /**
@@ -322,6 +436,71 @@ class Equipment extends ActiveRecord
     private function normalizeSerialNumberAttribute(): void
     {
         $this->setAttribute('serial_number', static::normalizeSerialNumberValue($this->serial_number));
+    }
+
+    /**
+     * @param mixed $value
+     */
+    public static function normalizeAssetCodeValue($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $value = strtoupper(trim((string) $value));
+
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * Определяет категорию учёта (ОС или МЦ.04) по бухгалтерскому инвентарному номеру.
+     */
+    public static function detectAccountingCategory(?string $inventoryNumber): string
+    {
+        $upper = mb_strtoupper(trim((string) $inventoryNumber), 'UTF-8');
+        if ($upper !== '' && (str_starts_with($upper, 'МЦ') || str_starts_with($upper, 'MC'))) {
+            return self::ACCOUNTING_CATEGORY_MC04;
+        }
+
+        return self::ACCOUNTING_CATEGORY_OS;
+    }
+
+    /**
+     * Формирует канонический штрихкод актива: UTS-000123 или MC04-000142.
+     */
+    public static function formatAssetCode(int $id, string $category = self::ACCOUNTING_CATEGORY_OS): string
+    {
+        $prefix = $category === self::ACCOUNTING_CATEGORY_MC04 ? 'MC04-' : 'UTS-';
+
+        return $prefix . str_pad((string) $id, 6, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Генерирует уникальный asset_code с защитой от редкой коллизии при ручном вводе кодов.
+     */
+    private static function buildUniqueAssetCode(int $id, string $category): string
+    {
+        $code = static::formatAssetCode($id, $category);
+        $collision = static::find()
+            ->where(['asset_code' => $code])
+            ->andWhere(['!=', 'id', $id])
+            ->exists();
+
+        if (!$collision) {
+            return $code;
+        }
+
+        return substr($code . '-' . strtoupper(bin2hex(random_bytes(2))), 0, 32);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function accountingCategoryLabels(): array
+    {
+        return [
+            self::ACCOUNTING_CATEGORY_OS => 'ОС',
+            self::ACCOUNTING_CATEGORY_MC04 => 'МЦ.04',
+        ];
     }
 
     /**

@@ -139,19 +139,18 @@ class WorkTasksController extends Controller
         $searchModel->applyRequestParams($queryParams);
         $filter = $searchModel->filter ?: 'active';
         $isClosedTab = $filter === 'done';
-        $board = $searchModel->searchForBoard($queryParams);
-        $user = Yii::$app->user->identity;
 
-        $fingerprints = [];
-        foreach ($board['tasks'] as $task) {
-            $fingerprints[] = (int) $task->id . ':' . $this->buildWorkTaskSyncStamp($task);
-        }
-        $version = RealtimeSyncService::hashFingerprints($fingerprints);
+        $fastState = $searchModel->computeBoardFastPollState(
+            $queryParams,
+            $this->isManager(),
+            $this->hasCommentsTable()
+        );
+        $version = $fastState['version'];
+        $pendingReviewCount = $fastState['pending_review_count'];
+
         $clientVersion = trim((string) Yii::$app->request->get('version', ''));
-
-        $pendingReviewCount = 0;
-        if ($this->isManager() && $filter === 'active') {
-            $pendingReviewCount = $searchModel->countPendingReview($queryParams);
+        if ($clientVersion === '') {
+            $clientVersion = trim((string) Yii::$app->request->get('clientVersion', ''));
         }
 
         if ($clientVersion !== '' && hash_equals($clientVersion, $version)) {
@@ -162,6 +161,9 @@ class WorkTasksController extends Controller
                 'pending_review_count' => $pendingReviewCount,
             ];
         }
+
+        $board = $searchModel->searchForBoard($queryParams);
+        $user = Yii::$app->user->identity;
 
         $serverIds = array_map(static fn(WorkTask $task): int => (int) $task->id, $board['tasks']);
         sort($serverIds, SORT_NUMERIC);
@@ -649,7 +651,7 @@ class WorkTasksController extends Controller
     {
         static $exists = null;
         if ($exists === null) {
-            $exists = Yii::$app->db->getTableSchema('work_task_comments', true) !== null;
+            $exists = Yii::$app->db->getTableSchema('work_task_comments', false) !== null;
         }
 
         return $exists;

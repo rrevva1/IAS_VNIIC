@@ -571,7 +571,7 @@
                 minWidth: 140,
                 filter: 'agTextColumnFilter',
                 cellRenderer: function(params) {
-                    if (!params.data || params.data.id == null) return params.value || '';
+                    if (!params.data || params.data.id == null) return escapeHtml(params.value || '');
                     var text = params.value || '—';
                     return buildCardViewLink(params.data.id, escapeHtml(String(text)));
                 },
@@ -583,7 +583,7 @@
                 minWidth: 90,
                 filter: 'agTextColumnFilter',
                 cellRenderer: function(params) {
-                    if (!params.data || params.data.id == null) return params.value || '';
+                    if (!params.data || params.data.id == null) return escapeHtml(params.value || '');
                     var text = params.value || '—';
                     return buildCardViewLink(params.data.id, escapeHtml(String(text)), '', 'Открыть карточку актива');
                 },
@@ -658,13 +658,22 @@
     }
 
     function escapeHtml(str) {
-        var div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+        if (typeof window.escapeHtml === 'function') {
+            return window.escapeHtml(str);
+        }
+        if (str == null) {
+            return '';
+        }
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function getStatusTone(data) {
-        return (data && data.status_color) ? data.status_color : 'gray';
+        return (data && data.status_color) ? String(data.status_color).replace(/[^a-z0-9_-]/gi, '') || 'gray' : 'gray';
     }
 
     function renderStatusCell(params) {

@@ -39,22 +39,28 @@ class UsersController extends Controller
                     'class' => AccessControl::class,
                     'rules' => [
                         [
-                            'actions' => ['reset-password'],
+                            'actions' => ['profile-modal', 'view', 'view-modal'],
                             'allow' => true,
                             'roles' => ['@'],
-                            'matchCallback' => function () {
-                                return Yii::$app->user->identity && Yii::$app->user->identity->isAdministrator();
+                        ],
+                        [
+                            'actions' => [
+                                'index',
+                                'create',
+                                'create-modal',
+                                'update',
+                                'update-modal',
+                                'delete',
+                                'get-grid-data',
+                                'reset-password',
+                                'arm-create',
+                            ],
+                            'allow' => true,
+                            'roles' => ['@'],
+                            'matchCallback' => static function () {
+                                $user = Yii::$app->user->identity;
+                                return $user && $user->isAdministrator();
                             },
-                        ],
-                        [
-                            'actions' => ['index', 'create', 'create-modal', 'view-modal', 'update-modal', 'profile-modal', 'update', 'delete', 'arm-create', 'get-grid-data'],
-                            'allow' => true,
-                            'roles' => ['@'],
-                        ],
-                        [
-                            'actions' => ['view'],
-                            'allow' => true,
-                            'roles' => ['@'],
                         ],
                         [
                             'actions' => ['test-passwords', 'index2'],
@@ -63,9 +69,10 @@ class UsersController extends Controller
                     ],
                 ],
                 'verbs' => [
-                    'class' => VerbFilter::className(),
+                    'class' => VerbFilter::class,
                     'actions' => [
                         'delete' => ['POST'],
+                        'reset-password' => ['POST'],
                     ],
                 ],
             ]
@@ -247,7 +254,8 @@ class UsersController extends Controller
 
             return ['success' => true, 'data' => $data, 'total' => count($data)];
         } catch (\Throwable $e) {
-            return ['success' => false, 'message' => $e->getMessage(), 'data' => [], 'total' => 0];
+            Yii::error('UsersController::actionGetGridData: ' . $e->getMessage(), __METHOD__);
+            return ['success' => false, 'message' => 'Внутренняя ошибка сервера.', 'data' => [], 'total' => 0];
         }
     }
 
@@ -352,9 +360,8 @@ class UsersController extends Controller
      */
     public function actionUpdate($id)
     {
-        /** Обычный пользователь может редактировать только свой профиль */
-        if (!Yii::$app->user->identity->isAdmin() && (int) $id !== (int) Yii::$app->user->id) {
-            throw new \yii\web\ForbiddenHttpException('У вас нет прав для редактирования данных других пользователей.');
+        if (!Yii::$app->user->identity || !Yii::$app->user->identity->isAdministrator()) {
+            throw new \yii\web\ForbiddenHttpException('Доступ разрешен только администраторам.');
         }
 
         $model = $this->findModel($id);
@@ -365,12 +372,13 @@ class UsersController extends Controller
             return $this->redirect(['view', 'id' => $model->id, 'editProfile' => 1]);
         }
 
-        if (Yii::$app->user->identity->isAdmin() && !$isOwnProfile && !$this->request->isAjax) {
+        if (!$isOwnProfile && !$this->request->isAjax) {
             return $this->redirect(['index', 'edit' => $model->id]);
         }
 
         if ($this->request->isPost && $model->load($this->request->post())) {
             if ($model->save()) {
+                AuditLog::log('user.update', 'user', $model->id, 'success');
                 Yii::$app->session->setFlash('success', 'Изменения пользователя успешно сохранены.');
                 return $this->redirect(['view', 'id' => $model->id]);
             }
@@ -392,10 +400,20 @@ class UsersController extends Controller
      */
     public function actionDelete($id)
     {
+        if ((int) $id === (int) Yii::$app->user->id) {
+            throw new \yii\web\ForbiddenHttpException('Нельзя удалить собственную учётную запись.');
+        }
+
         $model = $this->findModel($id);
+        $userId = (int) $model->id;
         $name = $model->full_name;
-        $model->delete();
-        Yii::$app->session->setFlash('success', "Пользователь «{$name}» успешно удалён.");
+        if ($model->delete() !== false) {
+            AuditLog::log('user.delete', 'user', $userId, 'success', ['full_name' => $name]);
+            Yii::$app->session->setFlash('success', "Пользователь «{$name}» успешно удалён.");
+        } else {
+            Yii::$app->session->setFlash('error', 'Не удалось удалить пользователя.');
+        }
+
         return $this->redirect(['index']);
     }
 
@@ -425,28 +443,30 @@ class UsersController extends Controller
      */
     public function actionArmCreate($userId)
     {
-        /** Проверка прав: пользователь может добавлять технику только себе, админ — кому угодно */
-        if (!Yii::$app->user->identity->isAdmin() && (int)$userId !== (int)Yii::$app->user->id) {
-            throw new \yii\web\ForbiddenHttpException('Недостаточно прав для добавления техники этому пользователю.');
+        if (!Yii::$app->user->identity || !Yii::$app->user->identity->isAdministrator()) {
+            throw new \yii\web\ForbiddenHttpException('Доступ разрешен только администраторам.');
         }
 
         $model = new Equipment();
-        $model->responsible_user_id = (int)$userId;
         $model->loadDefaultValues();
+        $model->responsible_user_id = (int) $userId;
 
         $locations = ArrayHelper::map(Location::find()->orderBy(['name' => SORT_ASC])->all(), 'id', 'name');
         $statuses = DicEquipmentStatus::getList();
 
-        if ($model->load($this->request->post()) && $model->save()) {
-            Yii::$app->session->setFlash('success', 'Техника успешно добавлена.');
+        if ($model->load($this->request->post())) {
+            $model->responsible_user_id = (int) $userId;
+            if ($model->save()) {
+                Yii::$app->session->setFlash('success', 'Техника успешно добавлена.');
 
-            if ($this->request->isAjax) {
-                return $this->asJson([
-                    'success' => true,
-                    'id' => $model->id,
-                ]);
+                if ($this->request->isAjax) {
+                    return $this->asJson([
+                        'success' => true,
+                        'id' => $model->id,
+                    ]);
+                }
+                return $this->redirect(['view', 'id' => $userId]);
             }
-            return $this->redirect(['view', 'id' => $userId]);
         }
 
         if ($this->request->isAjax) {
@@ -477,12 +497,21 @@ class UsersController extends Controller
     {
         $user = $this->findModel($id);
         
-        /** Генерируем криптостойкий случайный пароль, соответствующий требованиям сложности */
+        /** Генерируем криптостойкий случайный пароль */
         $newPassword = self::generateStrongPassword(14);
         $user->setPassword($newPassword);
+        if ($user->hasAttribute('password_changed_at')) {
+            $user->password_changed_at = date('Y-m-d H:i:s');
+        }
+        if ($user->hasAttribute('failed_login_attempts')) {
+            $user->failed_login_attempts = 0;
+        }
+        if ($user->hasAttribute('lock_until')) {
+            $user->lock_until = null;
+        }
         
         if ($user->save(false)) {
-            AuditLog::log('user.password_reset', 'user', $user->id, 'success', ['target_user_id' => $user->id]);
+            AuditLog::log('user.reset_password', 'user', $user->id, 'success', ['target_user_id' => $user->id]);
             Yii::$app->session->setFlash('success', "Пароль пользователя {$user->full_name} сброшен. Новый пароль: {$newPassword}");
         } else {
             Yii::$app->session->setFlash('error', 'Ошибка при сбросе пароля');

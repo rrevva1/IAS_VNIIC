@@ -6,8 +6,8 @@
 .ag-popup-child .ag-filter {
     min-width: 12rem;
     max-width: 22rem;
-    --ag-input-focus-box-shadow: none;
-    --ag-input-error-focus-box-shadow: none;
+    --ag-input-focus-box-shadow: var(--focus-ring, 0 0 0 3px rgba(29, 78, 216, 0.25));
+    --ag-input-error-focus-box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.25);
 }
 
 .ag-filter-body-wrapper {
@@ -86,27 +86,24 @@
     cursor: pointer;
 }
 
-/* «И» / «Или» — без прямоугольной подсветки фокуса (радиус не совпадает с кругом) */
+/* «И» / «Или» и элементы фильтра — видимое кольцо фокуса (WCAG 2.1 AA) */
 .ag-popup .ag-filter .ag-radio-button-input-wrapper,
 .ag-popup-child .ag-filter .ag-radio-button-input-wrapper {
-    box-shadow: none !important;
-    outline: none !important;
+    border-radius: 50%;
 }
 
-.ag-popup .ag-filter .ag-radio-button-input-wrapper:focus-within,
-.ag-popup .ag-filter .ag-radio-button-input-wrapper:active,
-.ag-popup .ag-filter .ag-radio-button-input-wrapper.ag-focused,
-.ag-popup-child .ag-filter .ag-radio-button-input-wrapper:focus-within,
-.ag-popup-child .ag-filter .ag-radio-button-input-wrapper:active,
-.ag-popup-child .ag-filter .ag-radio-button-input-wrapper.ag-focused {
-    box-shadow: none !important;
-    outline: none !important;
-}
-
+.ag-popup .ag-filter .ag-radio-button-input-wrapper:has(:focus-visible),
+.ag-popup-child .ag-filter .ag-radio-button-input-wrapper:has(:focus-visible),
 .ag-popup .ag-filter .ag-radio-button:focus-visible,
-.ag-popup-child .ag-filter .ag-radio-button:focus-visible {
-    outline: none !important;
-    box-shadow: none !important;
+.ag-popup-child .ag-filter .ag-radio-button:focus-visible,
+.ag-popup .ag-filter .ag-input-field-input:focus-visible,
+.ag-popup-child .ag-filter .ag-input-field-input:focus-visible,
+.ag-popup .ag-filter .ag-picker-field-wrapper:focus-visible,
+.ag-popup-child .ag-filter .ag-picker-field-wrapper:focus-visible,
+.ag-popup .ag-filter-apply-panel-button:focus-visible,
+.ag-popup-child .ag-filter-apply-panel-button:focus-visible {
+    outline: 2px solid var(--accent-primary, #1D4ED8);
+    outline-offset: 2px;
 }
 
 .ag-filter-select {

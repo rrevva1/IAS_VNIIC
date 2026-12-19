@@ -2,12 +2,14 @@
 /** @var yii\web\View $this */
 /** @var string $content */
 
+use app\assets\AppAsset;
 use app\assets\LayoutAsset;
 use app\widgets\Alert;
 use yii\bootstrap5\Breadcrumbs;
 use yii\bootstrap5\Html;
 
 LayoutAsset::register($this);
+AppAsset::register($this);
 
 $this->registerCsrfMetaTags();
 $this->registerMetaTag(['charset' => Yii::$app->charset], 'charset');
@@ -32,11 +34,26 @@ $mainClass = 'main-content d-flex flex-column';
 <html lang="ru" class="h-100">
 <head>
     <title><?= Html::encode($this->title) ?></title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script>
+        (function () {
+            try {
+                var root = document.documentElement;
+                var theme = window.localStorage ? window.localStorage.getItem('ias_theme') : null;
+                var density = window.localStorage ? window.localStorage.getItem('ias_density') : null;
+                root.setAttribute('data-theme', theme === 'dark' ? 'dark' : 'light');
+                root.setAttribute('data-density', density === 'compact' ? 'compact' : 'comfortable');
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+                document.documentElement.setAttribute('data-density', 'comfortable');
+            }
+        })();
+    </script>
     <?php $this->head() ?>
 </head>
 <body class="app-body">
 <?php $this->beginBody() ?>
+
+<a class="ias-skip-link" href="#main-content">Перейти к основному содержимому</a>
 
 <?= $this->render('_sidebar', [
     'sidebarExpanded' => $sidebarExpanded,
@@ -44,7 +61,7 @@ $mainClass = 'main-content d-flex flex-column';
     'displayNameFull' => $displayNameFull,
 ]) ?>
 
-<main class="<?= $mainClass ?>">
+<main id="main-content" class="<?= $mainClass ?>" tabindex="-1">
     <div class="content-wrapper flex-grow-1 p-4">
         <?php
         // Breadcrumbs отключены по требованию: на страницах не используются

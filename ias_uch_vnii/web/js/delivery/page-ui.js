@@ -32,8 +32,15 @@
         el.className = 'alert ' + alertClass + ' alert-dismissible fade show';
         el.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10060;min-width:280px;max-width:420px;';
         el.setAttribute('role', 'alert');
-        el.innerHTML = message
-            + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+        var textSpan = document.createElement('span');
+        textSpan.textContent = String(message);
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Закрыть');
+        el.appendChild(textSpan);
+        el.appendChild(closeBtn);
         document.body.appendChild(el);
         setTimeout(function() {
             if (el.parentNode) {

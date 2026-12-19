@@ -25,9 +25,18 @@
     }
 
     function escapeHtml(str) {
-        var div = document.createElement('div');
-        div.textContent = str == null ? '' : String(str);
-        return div.innerHTML;
+        if (typeof window.escapeHtml === 'function') {
+            return window.escapeHtml(str);
+        }
+        if (str == null) {
+            return '';
+        }
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     function showToast(type, message) {
@@ -39,8 +48,15 @@
         alertEl.className = 'alert ' + alertClass + ' alert-dismissible fade show';
         alertEl.setAttribute('role', 'alert');
         alertEl.style.cssText = 'position:fixed;top:20px;right:20px;z-index:10060;min-width:300px;max-width:420px;';
-        alertEl.innerHTML = escapeHtml(message)
-            + '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>';
+        var textSpan = document.createElement('span');
+        textSpan.textContent = String(message);
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        closeBtn.setAttribute('aria-label', 'Закрыть');
+        alertEl.appendChild(textSpan);
+        alertEl.appendChild(closeBtn);
         document.body.appendChild(alertEl);
         window.setTimeout(function() {
             if (alertEl.parentNode && typeof bootstrap !== 'undefined') {
@@ -73,7 +89,7 @@
         }
         var html = '<div class="arm-photos-gallery__grid">';
         photos.forEach(function(photo) {
-            var id = photo.id;
+            var id = escapeHtml(photo.id);
             var name = escapeHtml(photo.original_name || '');
             var previewUrl = escapeHtml(photo.preview_url || '');
             var downloadUrl = escapeHtml(photo.download_url || '');

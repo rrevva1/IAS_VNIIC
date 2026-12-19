@@ -13,7 +13,7 @@ $this->registerMetaTag(['name' => 'viewport', 'content' => 'width=device-width, 
 $this->registerLinkTag(['rel' => 'icon', 'type' => 'image/x-icon', 'href' => Yii::getAlias('@web/favicon.ico')]);
 $this->registerLinkTag([
     'rel' => 'stylesheet',
-    'href' => 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css',
+    'href' => Yii::$app->request->baseUrl . '/vendor/fontawesome/css/all.min.css',
 ]);
 ?>
 <?php $this->beginPage() ?>
