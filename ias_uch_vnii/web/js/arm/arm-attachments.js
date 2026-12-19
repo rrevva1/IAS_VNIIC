@@ -43,6 +43,10 @@
         if (!message) {
             return;
         }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(String(message), type === 'success' ? 'success' : 'danger');
+            return;
+        }
         var alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
         var alertEl = document.createElement('div');
         alertEl.className = 'alert ' + alertClass + ' alert-dismissible fade show';
@@ -63,6 +67,17 @@
                 bootstrap.Alert.getOrCreateInstance(alertEl).close();
             }
         }, 5000);
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        var text = (options && (options.message || options.title)) || 'Подтвердить действие?';
+        if (options && options.details) {
+            text += '\n\n' + options.details;
+        }
+        return Promise.resolve(window.confirm(text));
     }
 
     function postFormData(url, formData) {
@@ -103,7 +118,7 @@
                 + '</button>';
             if (canEdit) {
                 html += '<button type="button" class="btn btn-sm btn-outline-danger arm-photos-gallery__delete"'
-                    + ' data-arm-photo-delete="' + id + '" title="Удалить фото">'
+                    + ' data-arm-photo-delete="' + id + '" title="Удалить фото" aria-label="Удалить фото">'
                     + '<i class="fas fa-trash" aria-hidden="true"></i>'
                     + '</button>';
             }
@@ -229,17 +244,35 @@
             e.preventDefault();
             e.stopPropagation();
             var attachmentId = deleteBtn.getAttribute('data-arm-photo-delete');
-            if (!attachmentId || !window.confirm('Удалить фотографию?')) {
+            if (!attachmentId) {
                 return;
             }
-            var data = new FormData();
-            data.append('attachment_id', attachmentId);
-            postFormData(apiUrl('delete-photo', context.equipmentId), data).then(function(res) {
-                if (res && res.success && res.photos) {
-                    var gallery = container.querySelector('[data-arm-photos-gallery]');
-                    renderGallery(gallery, res.photos, context.canEdit);
+            confirmAction({
+                title: 'Удалить фотографию?',
+                message: 'Вы уверены, что хотите удалить выбранную фотографию?',
+                details: 'Файл будет удалён без возможности восстановления.',
+                confirmText: 'Удалить',
+                cancelText: 'Отмена',
+                variant: 'danger',
+            }).then(function(confirmed) {
+                if (!confirmed) {
+                    return;
                 }
-                showToast(res && res.success ? 'success' : 'error', (res && res.message) || '');
+                deleteBtn.disabled = true;
+                var data = new FormData();
+                data.append('attachment_id', attachmentId);
+                postFormData(apiUrl('delete-photo', context.equipmentId), data)
+                    .then(function(res) {
+                        if (res && res.success && res.photos) {
+                            var gallery = container.querySelector('[data-arm-photos-gallery]');
+                            renderGallery(gallery, res.photos, context.canEdit);
+                        }
+                        showToast(res && res.success ? 'success' : 'error', (res && res.message) || '');
+                    })
+                    .catch(function() {
+                        deleteBtn.disabled = false;
+                        showToast('error', 'Ошибка сети при удалении фотографии.');
+                    });
             });
         });
     }
@@ -281,6 +314,9 @@
                         }
                     }
                     showToast(res && res.success ? 'success' : 'error', (res && res.message) || '');
+                })
+                .catch(function() {
+                    showToast('error', 'Ошибка сети при загрузке фотографий.');
                 })
                 .finally(function() {
                     uploadBtn.disabled = false;

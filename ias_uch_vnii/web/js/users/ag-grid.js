@@ -62,11 +62,108 @@
         return '<a href="tel:' + escapeHtml(tel) + '">' + escapeHtml(value) + '</a>';
     }
 
+    function notify(message, type) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+            return;
+        }
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type === 'danger' ? 'error' : (type || 'info'), message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        return Promise.resolve(window.confirm((options && options.message) || 'Подтвердить действие?'));
+    }
+
+    function submitPostWithCsrf(url) {
+        if (!url) {
+            return;
+        }
+        var form = document.createElement('form');
+        form.method = 'POST';
+        form.action = url;
+        form.style.display = 'none';
+        var csrfParamMeta = document.querySelector('meta[name="csrf-param"]');
+        var csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
+        var param = csrfParamMeta ? csrfParamMeta.getAttribute('content') : '_csrf';
+        var token = csrfTokenMeta ? csrfTokenMeta.getAttribute('content') : '';
+        if (token && param) {
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = param;
+            input.value = token;
+            form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+    }
+
+    function bindConfirmPostActions() {
+        if (window.__usersConfirmPostBound) {
+            return;
+        }
+        window.__usersConfirmPostBound = true;
+        document.addEventListener('click', function(e) {
+            var deleteBtn = e.target.closest('[data-users-delete]');
+            if (deleteBtn) {
+                e.preventDefault();
+                var deleteUrl = deleteBtn.getAttribute('data-users-delete-url');
+                var userName = deleteBtn.getAttribute('data-users-name') || '';
+                if (!deleteUrl) {
+                    return;
+                }
+                confirmAction({
+                    title: 'Удаление пользователя',
+                    message: userName
+                        ? ('Удалить пользователя «' + userName + '»?')
+                        : 'Удалить пользователя?',
+                    confirmText: 'Удалить',
+                    cancelText: 'Отмена',
+                    variant: 'danger',
+                }).then(function(confirmed) {
+                    if (confirmed) {
+                        submitPostWithCsrf(deleteUrl);
+                    }
+                });
+                return;
+            }
+
+            var actionBtn = e.target.closest('[data-users-confirm-post]');
+            if (!actionBtn) {
+                return;
+            }
+            e.preventDefault();
+            var actionUrl = actionBtn.getAttribute('data-action-url');
+            if (!actionUrl) {
+                return;
+            }
+            confirmAction({
+                title: actionBtn.getAttribute('data-confirm-title') || 'Подтверждение действия',
+                message: actionBtn.getAttribute('data-confirm-message') || 'Вы уверены?',
+                confirmText: actionBtn.getAttribute('data-confirm-text') || 'Подтвердить',
+                cancelText: 'Отмена',
+                variant: actionBtn.getAttribute('data-confirm-variant') || 'primary',
+            }).then(function(confirmed) {
+                if (confirmed) {
+                    submitPostWithCsrf(actionUrl);
+                }
+            });
+        });
+    }
+
     function actionsRenderer(params) {
         if (!params.data || !params.data.id) {
             return '';
         }
         var id = escapeHtml(params.data.id);
+        var fullName = escapeHtml(params.data.full_name || '');
         var deleteHref = escapeHtml(buildUrl(params.context.deleteUrl, params.data.id));
 
         return ''
@@ -75,9 +172,9 @@
             + ' title="Профиль" aria-label="Профиль"><i class="fas fa-user" aria-hidden="true"></i></button>'
             + '<button type="button" class="btn btn-sm btn-outline-primary" data-users-edit="' + id + '"'
             + ' title="Редактировать" aria-label="Редактировать"><i class="fas fa-pen" aria-hidden="true"></i></button>'
-            + '<a class="btn btn-sm btn-outline-danger" href="' + deleteHref + '"'
-            + ' title="Удалить" aria-label="Удалить" data-method="post"'
-            + ' data-confirm="Удалить пользователя?"><i class="fas fa-xmark" aria-hidden="true"></i></a>'
+            + '<button type="button" class="btn btn-sm btn-outline-danger" data-users-delete="' + id + '"'
+            + ' data-users-delete-url="' + deleteHref + '" data-users-name="' + fullName + '"'
+            + ' title="Удалить" aria-label="Удалить"><i class="fas fa-xmark" aria-hidden="true"></i></button>'
             + '</div>';
     }
 
@@ -213,6 +310,7 @@
             .catch(function(err) {
                 console.error('AG Grid (Пользователи): ошибка загрузки', err);
                 gridApi.setGridOption('rowData', []);
+                notify('Не удалось загрузить список пользователей.', 'danger');
             });
     }
 
@@ -297,6 +395,8 @@
         } else {
             agGrid.createGrid(container, gridOptions);
         }
+
+        bindConfirmPostActions();
 
         window.addEventListener('resize', function() {
             usersSuppressFitUntil = 0;

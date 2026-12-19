@@ -60,15 +60,23 @@
     }
 
     function showToast(type, message) {
-        if (typeof window.showNotification === 'function') {
-            window.showNotification(type, message);
+        if (!message) {
             return;
         }
         if (typeof window.IASNotify === 'function') {
             window.IASNotify(message, type === 'error' ? 'danger' : type);
             return;
         }
-        alert(message);
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type, message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        return Promise.resolve(window.confirm((options && options.message) || 'Подтвердить действие?'));
     }
 
     function setModalTitle(text) {
@@ -224,7 +232,7 @@
         loadForm(getUpdateModalUrl(id), 'edit');
     }
 
-    function archiveRecord(id, confirmText) {
+    function toggleArchiveRecord(id, isRestore, confirmText) {
         var host = getGridHost();
         if (!host || id == null) {
             return;
@@ -233,34 +241,49 @@
         if (!base) {
             return;
         }
-        if (confirmText && !window.confirm(confirmText)) {
-            return;
-        }
-        var sep = base.indexOf('?') >= 0 ? '&' : '?';
-        var url = base + sep + 'id=' + encodeURIComponent(id);
-        var body = new URLSearchParams();
-        appendCsrf(body);
 
-        fetch(url, {
-            method: 'POST',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'Content-Type': 'application/x-www-form-urlencoded',
-            },
-            body: body.toString(),
-        })
-            .then(function(r) { return r.json(); })
-            .then(function(res) {
-                if (res && res.success) {
-                    showToast('success', res.message || 'Запись архивирована');
-                    refreshGrid();
-                    return;
-                }
-                showToast('error', (res && res.message) || 'Не удалось архивировать');
+        var proceed = function() {
+            var sep = base.indexOf('?') >= 0 ? '&' : '?';
+            var url = base + sep + 'id=' + encodeURIComponent(id);
+            var body = new URLSearchParams();
+            if (isRestore) {
+                body.append('restore', '1');
+            }
+            appendCsrf(body);
+
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: body.toString(),
             })
-            .catch(function() {
-                showToast('error', 'Не удалось архивировать');
-            });
+                .then(function(r) { return r.json(); })
+                .then(function(res) {
+                    if (res && res.success) {
+                        showToast('success', res.message || (isRestore ? 'Запись восстановлена из архива.' : 'Запись архивирована.'));
+                        refreshGrid();
+                        return;
+                    }
+                    showToast('error', (res && res.message) || (isRestore ? 'Не удалось восстановить запись.' : 'Не удалось архивировать.'));
+                })
+                .catch(function() {
+                    showToast('error', isRestore ? 'Не удалось восстановить запись.' : 'Не удалось архивировать.');
+                });
+        };
+
+        confirmAction({
+            title: isRestore ? 'Восстановление записи' : 'Архивирование записи',
+            message: confirmText || (isRestore ? 'Восстановить запись из архива?' : 'Переместить запись в архив?'),
+            confirmText: isRestore ? 'Восстановить' : 'В архив',
+            cancelText: 'Отмена',
+            variant: isRestore ? 'primary' : 'warning',
+        }).then(function(confirmed) {
+            if (confirmed) {
+                proceed();
+            }
+        });
     }
 
     function initDelegates() {
@@ -283,7 +306,15 @@
                 e.preventDefault();
                 var archiveId = archiveBtn.getAttribute('data-ref-id');
                 var confirmMsg = archiveBtn.getAttribute('data-confirm') || 'Архивировать запись?';
-                archiveRecord(archiveId, confirmMsg);
+                toggleArchiveRecord(archiveId, false, confirmMsg);
+                return;
+            }
+            var restoreBtn = e.target.closest('.ref-restore-btn');
+            if (restoreBtn) {
+                e.preventDefault();
+                var restoreId = restoreBtn.getAttribute('data-ref-id');
+                var restoreMsg = restoreBtn.getAttribute('data-confirm') || 'Восстановить запись из архива?';
+                toggleArchiveRecord(restoreId, true, restoreMsg);
             }
         });
 

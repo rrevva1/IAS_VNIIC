@@ -1118,6 +1118,50 @@
         var importBtn = document.getElementById('btnArmImportXlsx');
         var importInput = document.getElementById('armImportFileInput');
         if (importBtn && importInput) {
+            function notifyImport(message, type) {
+                if (!message) {
+                    return;
+                }
+                if (typeof window.IASNotify === 'function') {
+                    window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+                    return;
+                }
+                window.alert(message);
+            }
+
+            function confirmImport(options) {
+                if (typeof window.IASConfirm === 'function') {
+                    return window.IASConfirm(options);
+                }
+                var lines = [options.message || options.title || 'Выполнить импорт?'];
+                if (Array.isArray(options.details) && options.details.length) {
+                    lines = lines.concat(options.details);
+                } else if (options.details) {
+                    lines.push(String(options.details));
+                }
+                return Promise.resolve(window.confirm(lines.join('\n')));
+            }
+
+            function formatImportErrors(errorsList, limit) {
+                var maxItems = limit || 5;
+                var items = [];
+                if (!Array.isArray(errorsList) || errorsList.length === 0) {
+                    return items;
+                }
+                errorsList.slice(0, maxItems).forEach(function(errItem) {
+                    if (errItem && typeof errItem === 'object') {
+                        var rowPrefix = errItem.row != null ? ('Строка ' + errItem.row + ': ') : '';
+                        items.push(rowPrefix + String(errItem.message || 'ошибка валидации'));
+                    } else if (errItem != null && String(errItem).trim() !== '') {
+                        items.push(String(errItem));
+                    }
+                });
+                if (errorsList.length > maxItems) {
+                    items.push('… и ещё ' + (errorsList.length - maxItems) + ' ошибок');
+                }
+                return items;
+            }
+
             importBtn.addEventListener('click', function() {
                 importInput.click();
             });
@@ -1126,34 +1170,77 @@
                 var fd = new FormData();
                 fd.append(window.armReassignCsrf.param, window.armReassignCsrf.token);
                 fd.append('import_file', importInput.files[0]);
-                fetch(window.agGridArmImportPreviewUrl, { method: 'POST', body: fd })
+                fetch(window.agGridArmImportPreviewUrl, {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                })
                     .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
                     .then(function(res){
-                        if (!res.success) throw new Error(res.message || 'Preview failed');
-                        var valid = (res.rows || []).length;
-                        var errors = (res.errors || []).length;
-                        var ok = window.confirm('Предпросмотр импорта:\\nВалидных строк: ' + valid + '\\nОшибок: ' + errors + '\\nВыполнить импорт валидных строк?');
-                        if (!ok || !valid) return;
-                        var fdApply = new FormData();
-                        fdApply.append(window.armReassignCsrf.param, window.armReassignCsrf.token);
-                        fdApply.append('rows', JSON.stringify(res.rows));
-                        return fetch(window.agGridArmImportApplyUrl, { method: 'POST', body: fdApply });
+                        if (!res || !res.success) {
+                            throw new Error((res && res.message) || 'Не удалось выполнить предпросмотр импорта');
+                        }
+                        var rows = Array.isArray(res.rows) ? res.rows : [];
+                        var errorsList = Array.isArray(res.errors) ? res.errors : [];
+                        var valid = rows.length;
+                        var errorsCount = errorsList.length;
+                        var errorLines = formatImportErrors(errorsList, 5);
+
+                        if (!valid) {
+                            var emptyMsg = 'Нет валидных строк для импорта'
+                                + (errorsCount > 0 ? ' (ошибок: ' + errorsCount + ').' : '.');
+                            if (errorLines.length) {
+                                emptyMsg += ' ' + errorLines.slice(0, 3).join('; ');
+                            }
+                            notifyImport(emptyMsg, 'danger');
+                            return null;
+                        }
+
+                        var details = ['Валидных строк: ' + valid + ', ошибок: ' + errorsCount + '.'];
+                        if (errorLines.length) {
+                            details = details.concat(errorLines);
+                        }
+
+                        return confirmImport({
+                            title: 'Предпросмотр импорта XLSX',
+                            message: errorsCount > 0
+                                ? ('Найдено валидных строк: ' + valid + ' (пропущено с ошибками: ' + errorsCount + '). Импортировать валидные строки?')
+                                : ('Найдено валидных строк: ' + valid + '. Выполнить импорт?'),
+                            details: details,
+                            confirmText: 'Импортировать (' + valid + ')',
+                            cancelText: 'Отмена',
+                            variant: errorsCount > 0 ? 'warning' : 'primary',
+                        }).then(function(ok) {
+                            if (!ok) {
+                                return null;
+                            }
+                            var fdApply = new FormData();
+                            fdApply.append(window.armReassignCsrf.param, window.armReassignCsrf.token);
+                            fdApply.append('rows', JSON.stringify(rows));
+                            return fetch(window.agGridArmImportApplyUrl, {
+                                method: 'POST',
+                                body: fdApply,
+                                credentials: 'same-origin',
+                                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                            });
+                        });
                     })
                     .then(function(r){
-                        if (!r) return;
+                        if (!r) return null;
                         return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status));
                     })
                     .then(function(res){
                         if (!res) return;
                         if (res.success) {
-                            alert('Импорт завершен. Загружено: ' + (res.imported || 0));
+                            notifyImport('Импорт завершён. Загружено: ' + (res.imported || 0), 'success');
                             if (typeof window.refreshArmGrid === 'function') window.refreshArmGrid();
                         } else {
-                            alert('Ошибка импорта: ' + (res.message || 'unknown'));
+                            notifyImport('Ошибка импорта: ' + (res.message || 'неизвестная ошибка'), 'danger');
                         }
                     })
                     .catch(function(err){
-                        alert('Ошибка импорта: ' + err.message);
+                        notifyImport('Ошибка импорта: ' + (err && err.message ? err.message : 'неизвестная ошибка'), 'danger');
                     })
                     .finally(function(){
                         importInput.value = '';

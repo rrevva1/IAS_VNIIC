@@ -16,15 +16,16 @@
     }
 
     function showToast(type, message) {
-        if (typeof window.showNotification === 'function') {
-            window.showNotification(type, message);
+        if (!message) {
             return;
         }
         if (typeof window.IASNotify === 'function') {
             window.IASNotify(message, type === 'error' ? 'danger' : type);
             return;
         }
-        alert(message);
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type, message);
+        }
     }
 
     function displayFormErrors(errors) {
@@ -170,6 +171,13 @@
         }
     }
 
+    function updateProfileRoom(room) {
+        var roomEl = document.querySelector('[data-profile-room-value]');
+        if (roomEl) {
+            roomEl.textContent = room && String(room).trim() !== '' ? room : 'Не указан';
+        }
+    }
+
     function handleFormSubmit(e) {
         e.preventDefault();
 
@@ -201,6 +209,9 @@
                 if (response && response.success) {
                     if (typeof response.phone !== 'undefined') {
                         updateProfilePhone(response.phone);
+                    }
+                    if (typeof response.room !== 'undefined') {
+                        updateProfileRoom(response.room);
                     }
                     var inst = modalEl && window.bootstrap && window.bootstrap.Modal.getInstance(modalEl);
                     if (inst) {

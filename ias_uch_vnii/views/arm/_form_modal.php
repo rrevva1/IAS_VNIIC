@@ -194,6 +194,13 @@ $selectFieldOptions['inputOptions'] = ['class' => 'form-select'];
                 </div>
             </section>
         </div>
+        <?php else: ?>
+        <div class="col-12">
+            <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 mb-0 small" role="note">
+                <i class="fas fa-circle-info flex-shrink-0" aria-hidden="true"></i>
+                <span>Смена ответственного и кабинета выполняется через действие «Изменить / Переназначить» в реестре ТС.</span>
+            </div>
+        </div>
         <?php endif; ?>
     </div>
 

@@ -322,7 +322,7 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
                     <span class="arm-view-spec__label"><?= Html::encode($spec['label']) ?></span>
                     <?php if ($specKey === 'printer_password'): ?>
                     <span class="arm-view-spec__value d-inline-flex align-items-center flex-wrap gap-2">
-                        <span class="arm-secret-value" data-masked="••••••••">••••••••</span>
+                        <span class="arm-secret-value font-monospace" data-masked="••••••••">••••••••</span>
                         <?php if ($isAdmin): ?>
                             <?php
                             $revealUrl = Url::to(['/arm/reveal-secret', 'id' => (int) $model->id]);
@@ -332,12 +332,33 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
 (function(btn){
     var wrap = btn.closest('.arm-view-spec__value');
     var valEl = wrap ? wrap.querySelector('.arm-secret-value') : null;
+    var copyBtn = wrap ? wrap.querySelector('.arm-secret-copy-btn') : null;
+    var countdownEl = wrap ? wrap.querySelector('.arm-secret-countdown') : null;
     if (!valEl) return;
-    if (btn.dataset.revealed === '1') {
-        if (btn._hideTimer) { clearTimeout(btn._hideTimer); btn._hideTimer = null; }
-        valEl.textContent = '••••••••';
+    var notify = function(msg, type){
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(msg, type || 'info');
+        }
+    };
+    var hideSecret = function(){
+        if (btn._countdownInterval) {
+            clearInterval(btn._countdownInterval);
+            btn._countdownInterval = null;
+        }
+        valEl.textContent = valEl.getAttribute('data-masked') || '••••••••';
+        valEl.dataset.secretValue = '';
         btn.dataset.revealed = '0';
         btn.textContent = 'Показать (с записью в аудит)';
+        if (copyBtn) {
+            copyBtn.hidden = true;
+        }
+        if (countdownEl) {
+            countdownEl.hidden = true;
+            countdownEl.textContent = '';
+        }
+    };
+    if (btn.dataset.revealed === '1') {
+        hideSecret();
         return;
     }
     var url = btn.getAttribute('data-reveal-url') || '';
@@ -358,26 +379,93 @@ $relatedTasks = $model->getTasks()->with('status')->orderBy(['created_at' => SOR
     .then(function(r){ return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
     .then(function(data){
         if (!data || !data.success || typeof data.value !== 'string') {
-            alert((data && data.message) || 'Не удалось получить пароль.');
+            notify((data && data.message) || 'Не удалось получить пароль.', 'danger');
             return;
         }
         valEl.textContent = data.value;
+        valEl.dataset.secretValue = data.value;
         btn.dataset.revealed = '1';
         btn.textContent = 'Скрыть';
-        if (btn._hideTimer) { clearTimeout(btn._hideTimer); }
-        btn._hideTimer = setTimeout(function(){
-            valEl.textContent = '••••••••';
-            btn.dataset.revealed = '0';
-            btn.textContent = 'Показать (с записью в аудит)';
-            btn._hideTimer = null;
-        }, 30000);
+        if (copyBtn) {
+            copyBtn.hidden = false;
+        }
+        var remaining = 30;
+        if (countdownEl) {
+            countdownEl.textContent = 'Скроется через ' + remaining + ' с';
+            countdownEl.hidden = false;
+        }
+        if (btn._countdownInterval) {
+            clearInterval(btn._countdownInterval);
+        }
+        btn._countdownInterval = setInterval(function(){
+            if (!document.body.contains(valEl)) {
+                clearInterval(btn._countdownInterval);
+                btn._countdownInterval = null;
+                return;
+            }
+            remaining -= 1;
+            if (remaining <= 0) {
+                hideSecret();
+                return;
+            }
+            if (countdownEl) {
+                countdownEl.textContent = 'Скроется через ' + remaining + ' с';
+            }
+        }, 1000);
     })
     .catch(function(){
-        alert('Не удалось получить пароль.');
+        notify('Не удалось получить пароль.', 'danger');
     })
     .finally(function(){
         btn.disabled = false;
     });
+})(this);
+JS;
+                            $copyOnClick = <<<'JS'
+(function(copyBtn){
+    var wrap = copyBtn.closest('.arm-view-spec__value');
+    var valEl = wrap ? wrap.querySelector('.arm-secret-value') : null;
+    var secret = valEl ? (valEl.dataset.secretValue || '') : '';
+    if (!secret) return;
+    var notify = function(msg, type){
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(msg, type || 'info');
+        }
+    };
+    var markCopied = function(){
+        var labelEl = copyBtn.querySelector('span');
+        if (labelEl) {
+            labelEl.textContent = 'Скопировано';
+            if (copyBtn._copiedTimer) { clearTimeout(copyBtn._copiedTimer); }
+            copyBtn._copiedTimer = setTimeout(function(){
+                if (labelEl) { labelEl.textContent = 'Копировать'; }
+                copyBtn._copiedTimer = null;
+            }, 2000);
+        }
+        notify('Пароль скопирован в буфер обмена', 'success');
+    };
+    var fallbackCopy = function(text){
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        if (ok) {
+            markCopied();
+        } else {
+            notify('Не удалось скопировать пароль.', 'danger');
+        }
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(secret).then(markCopied).catch(function(){ fallbackCopy(secret); });
+    } else {
+        fallbackCopy(secret);
+    }
 })(this);
 JS;
                             ?>
@@ -389,6 +477,15 @@ JS;
                                 'data-csrf-token' => $csrfToken,
                                 'onclick' => preg_replace('/\s+/', ' ', trim($revealOnClick)),
                             ]) ?>
+                            <?= Html::button('<i class="fas fa-copy me-1" aria-hidden="true"></i><span>Копировать</span>', [
+                                'type' => 'button',
+                                'class' => 'btn btn-sm btn-outline-primary arm-secret-copy-btn',
+                                'hidden' => true,
+                                'aria-label' => 'Скопировать пароль',
+                                'title' => 'Скопировать пароль',
+                                'onclick' => preg_replace('/\s+/', ' ', trim($copyOnClick)),
+                            ]) ?>
+                            <span class="arm-secret-countdown badge text-bg-light border text-secondary fw-normal" hidden aria-live="polite"></span>
                         <?php endif; ?>
                     </span>
                     <?php else: ?>

@@ -33,10 +33,16 @@ $lines = $lines ?? [];
                     <th>Тип</th>
                     <th>Склад</th>
                     <th class="text-end">Кол-во</th>
+                    <?php if ($isDraft): ?>
+                        <th class="text-end" style="width: 76px;"><span class="visually-hidden">Действия</span></th>
+                    <?php endif; ?>
                 </tr>
                 </thead>
                 <tbody>
                 <?php foreach ($lines as $line): ?>
+                    <?php
+                    $lineTitleForAria = trim((string) $line->equipment_type . ($line->name ? ' — ' . $line->name : ''));
+                    ?>
                     <tr class="delivery-line-row<?= (int) $line->id === $lineId ? ' is-active' : '' ?>"
                         data-line-id="<?= (int) $line->id ?>"
                         data-line='<?= Json::htmlEncode([
@@ -62,6 +68,26 @@ $lines = $lines ?? [];
                             <?= Html::encode($line->warehouseLocation ? $line->warehouseLocation->name : '—') ?>
                         </td>
                         <td class="text-end align-middle"><?= (int) $line->quantity ?></td>
+                        <?php if ($isDraft): ?>
+                            <td class="text-end align-middle text-nowrap">
+                                <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                    <?= Html::button('<i class="fas fa-pen" aria-hidden="true"></i>', [
+                                        'type' => 'button',
+                                        'class' => 'btn btn-sm btn-outline-secondary py-0 px-1 delivery-line-action-btn',
+                                        'data-delivery-line-edit' => (int) $line->id,
+                                        'title' => 'Изменить строку',
+                                        'aria-label' => 'Изменить строку: ' . $lineTitleForAria,
+                                    ]) ?>
+                                    <?= Html::button('<i class="fas fa-trash" aria-hidden="true"></i>', [
+                                        'type' => 'button',
+                                        'class' => 'btn btn-sm btn-outline-danger py-0 px-1 delivery-line-action-btn',
+                                        'data-delivery-line-delete' => (int) $line->id,
+                                        'title' => 'Удалить строку',
+                                        'aria-label' => 'Удалить строку: ' . $lineTitleForAria,
+                                    ]) ?>
+                                </div>
+                            </td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

@@ -86,6 +86,39 @@ $passwordRequired = !$isUpdate;
         </div>
         <div class="col-md-6">
             <div class="users-create-form__section mb-0">
+                <label class="users-create-form__label" for="users-department">
+                    <i class="fas fa-building" aria-hidden="true"></i>
+                    Подразделение / отдел
+                </label>
+                <?= $form->field($model, 'department', ['options' => ['class' => 'mb-0']])->textInput([
+                    'id' => 'users-department',
+                    'class' => 'form-control',
+                    'maxlength' => true,
+                    'placeholder' => 'Например: Отдел ИТ',
+                    'autocomplete' => 'organization-title',
+                ])->label(false) ?>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="users-create-form__section mb-0">
+                <label class="users-create-form__label" for="users-position">
+                    <i class="fas fa-briefcase" aria-hidden="true"></i>
+                    Должность
+                </label>
+                <?= $form->field($model, 'position', ['options' => ['class' => 'mb-0']])->textInput([
+                    'id' => 'users-position',
+                    'class' => 'form-control',
+                    'maxlength' => true,
+                    'placeholder' => 'Например: Инженер-программист',
+                    'autocomplete' => 'off',
+                ])->label(false) ?>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="users-create-form__section mb-0">
                 <label class="users-create-form__label" for="users-room">
                     <i class="fas fa-door-open" aria-hidden="true"></i>
                     Кабинет
@@ -100,10 +133,7 @@ $passwordRequired = !$isUpdate;
                 <p class="users-create-form__hint">Отображается в телефонном справочнике</p>
             </div>
         </div>
-    </div>
-
-    <div class="row g-3">
-        <div class="col-md-6">
+        <div class="col-md-4">
             <div class="users-create-form__section mb-0">
                 <label class="users-create-form__label" for="users-username">
                     <i class="fas fa-at" aria-hidden="true"></i>
@@ -118,7 +148,7 @@ $passwordRequired = !$isUpdate;
                 ])->label(false) ?>
             </div>
         </div>
-        <div class="col-md-6">
+        <div class="col-md-4">
             <div class="users-create-form__section mb-0">
                 <label class="users-create-form__label" for="users-role_id">
                     <i class="fas fa-user-shield" aria-hidden="true"></i>

@@ -66,7 +66,7 @@ class SoftwareController extends Controller
         ];
     }
 
-    public function actionIndex($name = null, $expiring_days = null)
+    public function actionIndex($name = null, $expiring_days = null, $status_filter = null)
     {
         try {
             return $this->render('index');
@@ -81,7 +81,7 @@ class SoftwareController extends Controller
     /**
      * JSON для AG Grid: список закупленных лицензий ПО.
      */
-    public function actionGetGridData($name = null, $expiring_days = null)
+    public function actionGetGridData($name = null, $expiring_days = null, $status_filter = null)
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
         try {
@@ -95,10 +95,24 @@ class SoftwareController extends Controller
             }
 
             $today = date('Y-m-d');
-            if ($expiring_days !== null && $expiring_days !== '' && (int) $expiring_days > 0) {
-                $until = date('Y-m-d', strtotime('+' . (int) $expiring_days . ' days'));
+            $statusFilter = strtolower(trim((string) ($status_filter ?? '')));
+            if ($statusFilter === '' && $expiring_days !== null && $expiring_days !== '' && (int) $expiring_days > 0) {
+                $statusFilter = 'expiring';
+            }
+
+            if ($statusFilter === 'expired') {
+                $query->andWhere(['l.is_perpetual' => false])
+                    ->andWhere(['not', ['l.valid_until' => null]])
+                    ->andWhere(['<', 'l.valid_until', $today]);
+            } elseif ($statusFilter === 'expiring') {
+                $days = ($expiring_days !== null && $expiring_days !== '' && (int) $expiring_days > 0)
+                    ? (int) $expiring_days
+                    : License::EXPIRING_WARNING_DAYS;
+                $until = date('Y-m-d', strtotime('+' . $days . ' days'));
                 $query->andWhere(['and', ['<=', 'l.valid_until', $until], ['>=', 'l.valid_until', $today]])
                     ->andWhere(['l.is_perpetual' => false]);
+            } elseif ($statusFilter === 'perpetual') {
+                $query->andWhere(['l.is_perpetual' => true]);
             }
 
             $licenses = $query->all();

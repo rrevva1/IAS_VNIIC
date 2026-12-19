@@ -11,6 +11,18 @@
         applyFilter: 'Применить', resetFilter: 'Сбросить', clearFilter: 'Очистить',
     };
 
+    var hideArchived = false;
+    var activeGridApis = [];
+
+    function notify(message, type) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+        }
+    }
+
     function escapeHtml(str) {
         if (str == null) {
             return '';
@@ -25,10 +37,10 @@
             + escapeHtml(String(text || '—')) + '</a>';
     }
 
-    function makeActionsCol(archiveConfirm) {
+    function makeActionsCol(archiveConfirm, restoreConfirm) {
         return {
             headerName: 'Действия',
-            width: 200,
+            width: 230,
             sortable: false,
             filter: false,
             cellRenderer: function(params) {
@@ -43,6 +55,10 @@
                     html += '<button type="button" class="btn btn-sm btn-outline-warning ref-archive-btn" data-ref-id="'
                         + encodeURIComponent(id) + '" data-confirm="' + escapeHtml(archiveConfirm || 'Архивировать?')
                         + '">В архив</button>';
+                } else {
+                    html += '<button type="button" class="btn btn-sm btn-outline-success ref-restore-btn" data-ref-id="'
+                        + encodeURIComponent(id) + '" data-confirm="' + escapeHtml(restoreConfirm || 'Восстановить запись из архива?')
+                        + '">Восстановить</button>';
                 }
                 html += '</div>';
                 return html;
@@ -88,7 +104,7 @@
             nameCol('status_name', 'Название'),
             { headerName: 'Порядок', field: 'sort_order', width: 90, filter: 'agNumberColumnFilter' },
             makeArchivedBadgeCol(),
-            makeActionsCol('Архивировать этот статус?'),
+            makeActionsCol('Архивировать этот статус?', 'Восстановить этот статус из архива?'),
         ];
         createGrid(container, dataUrl, columnDefs);
     }
@@ -100,7 +116,7 @@
             { headerName: 'Код', field: 'location_code', width: 110, filter: 'agTextColumnFilter' },
             { headerName: 'Тип', field: 'location_type', width: 120, filter: 'agTextColumnFilter' },
             makeArchivedBadgeCol(),
-            makeActionsCol('Архивировать эту локацию?'),
+            makeActionsCol('Архивировать эту локацию?', 'Восстановить эту локацию из архива?'),
         ];
         createGrid(container, dataUrl, columnDefs);
     }
@@ -112,7 +128,7 @@
             nameCol('status_name', 'Название'),
             { headerName: 'Порядок', field: 'sort_order', width: 90, filter: 'agNumberColumnFilter' },
             makeArchivedBadgeCol(),
-            makeActionsCol('Архивировать этот статус?'),
+            makeActionsCol('Архивировать этот статус?', 'Восстановить этот статус из архива?'),
         ];
         createGrid(container, dataUrl, columnDefs);
     }
@@ -123,7 +139,7 @@
             nameCol('name', 'Наименование'),
             { headerName: 'Описание', field: 'description', flex: 1, minWidth: 120, filter: 'agTextColumnFilter' },
             makeArchivedBadgeCol(),
-            makeActionsCol('Архивировать?'),
+            makeActionsCol('Архивировать этот тип части?', 'Восстановить этот тип части из архива?'),
         ];
         createGrid(container, dataUrl, columnDefs);
     }
@@ -135,9 +151,27 @@
             { headerName: 'Ед. изм.', field: 'measurement_unit', width: 100, filter: 'agTextColumnFilter' },
             { headerName: 'Описание', field: 'description', flex: 1, minWidth: 120, filter: 'agTextColumnFilter' },
             makeArchivedBadgeCol(),
-            makeActionsCol('Архивировать?'),
+            makeActionsCol('Архивировать эту характеристику?', 'Восстановить эту характеристику из архива?'),
         ];
         createGrid(container, dataUrl, columnDefs);
+    }
+
+    function bindHideArchivedToggle() {
+        var toggle = document.getElementById('refHideArchivedToggle')
+            || document.querySelector('[data-ref-hide-archived]');
+        if (!toggle || toggle.dataset.refHideArchivedBound === '1') {
+            return;
+        }
+        toggle.dataset.refHideArchivedBound = '1';
+        hideArchived = !!toggle.checked;
+        toggle.addEventListener('change', function() {
+            hideArchived = !!toggle.checked;
+            activeGridApis.forEach(function(api) {
+                if (api && typeof api.onFilterChanged === 'function') {
+                    api.onFilterChanged();
+                }
+            });
+        });
     }
 
     function createGrid(container, dataUrl, columnDefs) {
@@ -145,6 +179,7 @@
         if (!utils || !utils.prepareContainer(container)) {
             return;
         }
+        bindHideArchivedToggle();
         var gridOpts = {
             columnDefs: columnDefs,
             theme: 'legacy',
@@ -152,10 +187,19 @@
             defaultColDef: utils.mergeDefaultColDef(),
             pagination: false,
             domLayout: 'normal',
-            getRowHeight: function() { return 36; },
             localeText: localeTextRu,
             sideBar: 'columns',
+            isExternalFilterPresent: function() {
+                return hideArchived;
+            },
+            doesExternalFilterPass: function(node) {
+                if (!hideArchived) {
+                    return true;
+                }
+                return !(node && node.data && node.data.is_archived);
+            },
             onGridReady: function(params) {
+                activeGridApis.push(params.api);
                 utils.registerApi(container.id, params.api);
                 fetch(dataUrl)
                     .then(function(r) { return r.json(); })
@@ -165,8 +209,14 @@
                         } else {
                             params.api.setGridOption('rowData', []);
                         }
+                        if (hideArchived && typeof params.api.onFilterChanged === 'function') {
+                            params.api.onFilterChanged();
+                        }
                     })
-                    .catch(function(err) { console.error('AG Grid (справочник): ошибка загрузки', err); });
+                    .catch(function(err) {
+                        console.error('AG Grid (справочник): ошибка загрузки', err);
+                        notify('Не удалось загрузить данные справочника.', 'danger');
+                    });
             },
         };
         var createGridFn = window.iasCreateGrid || (window.AgGridFilter && window.AgGridFilter.iasCreateGrid);

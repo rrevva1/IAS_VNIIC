@@ -45,6 +45,11 @@ foreach ($gridDataAttrs as $key => $value) {
         <?= $this->render('_hub_tabs', ['activeRoute' => $activeRoute ?? '']) ?>
 
         <div class="arm-command-bar__tools">
+            <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-0 me-2 text-nowrap">
+                <input class="form-check-input mt-0" type="checkbox" role="switch"
+                       id="refHideArchivedToggle" data-ref-hide-archived="1">
+                <label class="form-check-label small" for="refHideArchivedToggle">Скрыть архивные</label>
+            </div>
             <?= Html::button('<i class="fas fa-plus" aria-hidden="true"></i><span class="arm-btn-label">' . Html::encode($createLabel) . '</span>', [
                 'class' => 'btn btn-primary arm-tool-btn',
                 'type' => 'button',

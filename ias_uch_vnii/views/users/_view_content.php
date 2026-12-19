@@ -13,6 +13,8 @@
  */
 
 use app\components\EquipmentCharCatalog;
+use app\models\dictionaries\DicTaskStatus;
+use app\models\entities\Equipment;
 use app\models\entities\Location;
 use yii\helpers\Html;
 use yii\helpers\Url;
@@ -41,6 +43,10 @@ $auditActionLabels = [
     'equipment.update' => 'Изменено оборудование',
     'equipment.reassign' => 'Перезакреплено оборудование',
     'user.create' => 'Создан пользователь',
+    'user.update' => 'Изменён пользователь',
+    'user.delete' => 'Удалён пользователь',
+    'user.profile_update' => 'Обновлён профиль',
+    'user.reset_password' => 'Сброшен пароль',
     'user.password_reset' => 'Сброшен пароль',
     'software.create' => 'Добавлено ПО',
     'software.update' => 'Изменено ПО',
@@ -81,7 +87,13 @@ $roleDisplay = $roleCode && isset($roleLabels[$roleCode])
     : ($model->getRoleDisplayName() ?: 'Роль не назначена');
 
 $canOpenArm = Yii::$app->user->identity && Yii::$app->user->identity->canAccessArm();
-$equipmentCount = count($equipment);
+$equipmentCount = (int) Equipment::find()
+    ->where([
+        'responsible_user_id' => $model->id,
+        'is_deleted' => false,
+        'is_archived' => false,
+    ])
+    ->count();
 
 $heroActions = '';
 if ($isOwnProfile) {
@@ -104,16 +116,25 @@ if ($isOwnProfile) {
             'type' => 'button',
             'data-users-edit' => (int) $model->id,
         ])
-        . Html::a('<i class="fas fa-key" aria-hidden="true"></i> Сбросить пароль', ['reset-password', 'id' => $model->id], [
+        . Html::button('<i class="fas fa-key" aria-hidden="true"></i> Сбросить пароль', [
             'class' => 'profile-hero__action profile-hero__action--warning',
-            'data' => [
-                'confirm' => 'Установить временный пароль для пользователя?',
-                'method' => 'post',
-            ],
+            'type' => 'button',
+            'data-users-confirm-post' => '1',
+            'data-action-url' => Url::to(['reset-password', 'id' => $model->id]),
+            'data-confirm-title' => 'Сброс пароля',
+            'data-confirm-message' => 'Установить новый временный пароль для пользователя «' . ($model->full_name ?: ('ID ' . $model->id)) . '»?',
+            'data-confirm-text' => 'Сбросить пароль',
+            'data-confirm-variant' => 'warning',
         ])
-        . Html::a('<i class="fas fa-trash" aria-hidden="true"></i> Удалить', ['delete', 'id' => $model->id], [
+        . Html::button('<i class="fas fa-trash" aria-hidden="true"></i> Удалить', [
             'class' => 'profile-hero__action profile-hero__action--danger',
-            'data' => ['confirm' => 'Удалить пользователя?', 'method' => 'post'],
+            'type' => 'button',
+            'data-users-confirm-post' => '1',
+            'data-action-url' => Url::to(['delete', 'id' => $model->id]),
+            'data-confirm-title' => 'Удаление пользователя',
+            'data-confirm-message' => 'Удалить пользователя «' . ($model->full_name ?: ('ID ' . $model->id)) . '»?',
+            'data-confirm-text' => 'Удалить',
+            'data-confirm-variant' => 'danger',
         ]),
         [
             'class' => 'profile-hero__actions',
@@ -220,7 +241,7 @@ $renderEquipmentList = static function () use ($equipment, $canOpenArm): string 
                 <?= Html::a(
                     '<span class="profile-stat__value">' . (int) $taskStats['open'] . '</span>'
                     . '<span class="profile-stat__label">В работе</span>',
-                    ['/tasks/index'],
+                    ['/tasks/index', 'status_code' => DicTaskStatus::CODE_IN_PROGRESS],
                     ['class' => 'profile-stat']
                 ) ?>
             <?php else: ?>
@@ -264,7 +285,7 @@ $renderEquipmentList = static function () use ($equipment, $canOpenArm): string 
                         </div>
                         <div class="profile-dl__row">
                             <dt class="profile-dl__label">Кабинет</dt>
-                            <dd class="profile-dl__value"><?= Html::encode(($model->hasAttribute('room') && $model->room) ? $model->room : 'Не указан') ?></dd>
+                            <dd class="profile-dl__value" data-profile-room-value><?= Html::encode(($model->hasAttribute('room') && $model->room) ? $model->room : 'Не указан') ?></dd>
                         </div>
                         <div class="profile-dl__row">
                             <dt class="profile-dl__label">Логин</dt>
@@ -311,5 +332,59 @@ $renderEquipmentList = static function () use ($equipment, $canOpenArm): string 
 
 <?php if (!$isModal): ?>
 </div>
+<?php
+if ($isAdminViewer && !$isOwnProfile) {
+    $this->registerJs(<<<'JS'
+(function() {
+    if (window.__usersConfirmPostBound) {
+        return;
+    }
+    window.__usersConfirmPostBound = true;
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-users-confirm-post]');
+        if (!btn) {
+            return;
+        }
+        e.preventDefault();
+        var url = btn.getAttribute('data-action-url');
+        if (!url) {
+            return;
+        }
+        var opts = {
+            title: btn.getAttribute('data-confirm-title') || 'Подтверждение действия',
+            message: btn.getAttribute('data-confirm-message') || 'Вы уверены?',
+            confirmText: btn.getAttribute('data-confirm-text') || 'Подтвердить',
+            cancelText: 'Отмена',
+            variant: btn.getAttribute('data-confirm-variant') || 'primary',
+        };
+        var p = typeof window.IASConfirm === 'function'
+            ? window.IASConfirm(opts)
+            : Promise.resolve(window.confirm(opts.message));
+        p.then(function(confirmed) {
+            if (!confirmed) {
+                return;
+            }
+            var form = document.createElement('form');
+            form.method = 'POST';
+            form.action = url;
+            form.style.display = 'none';
+            var csrfParamMeta = document.querySelector('meta[name="csrf-param"]');
+            var csrfTokenMeta = document.querySelector('meta[name="csrf-token"]');
+            if (csrfParamMeta && csrfTokenMeta && csrfTokenMeta.content) {
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = csrfParamMeta.content;
+                input.value = csrfTokenMeta.content;
+                form.appendChild(input);
+            }
+            document.body.appendChild(form);
+            form.submit();
+        });
+    });
+})();
+JS
+    , \yii\web\View::POS_END);
+}
+?>
 <?php endif; ?>
 </div>

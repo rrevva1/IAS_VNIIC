@@ -69,10 +69,45 @@
             + '</div>';
     }
 
+    function notify(message, type) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+            return;
+        }
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type === 'danger' ? 'error' : (type || 'info'), message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        return Promise.resolve(window.confirm((options && options.message) || 'Подтвердить действие?'));
+    }
+
     function getDefaultExpiringDays() {
         var value = window.softwareExpiringDaysDefault;
         var days = parseInt(value, 10);
         return isFinite(days) && days > 0 ? days : 60;
+    }
+
+    function getActiveStatusFilter(filterRoot) {
+        if (!filterRoot) {
+            return 'all';
+        }
+        var activePreset = filterRoot.querySelector('.software-filter-preset.active');
+        if (!activePreset) {
+            return 'all';
+        }
+        var status = activePreset.getAttribute('data-status-filter');
+        if (status) {
+            return status;
+        }
+        return activePreset.getAttribute('data-expiring-days') ? 'expiring' : 'all';
     }
 
     function getFilterDataUrl() {
@@ -84,14 +119,16 @@
         var params = [];
         var filterRoot = document.getElementById('software-filter-form');
         if (filterRoot) {
-            var activePreset = filterRoot.querySelector('.software-filter-preset.active');
-            var expiringInput = filterRoot.querySelector('[name="expiring_days"]');
-            var expiring = '';
-            if (activePreset && activePreset.getAttribute('data-expiring-days') !== '') {
-                expiring = expiringInput ? String(expiringInput.value || '').trim() : '';
+            var status = getActiveStatusFilter(filterRoot);
+            if (status && status !== 'all') {
+                params.push('status_filter=' + encodeURIComponent(status));
             }
-            if (expiring) {
-                params.push('expiring_days=' + encodeURIComponent(expiring));
+            if (status === 'expiring') {
+                var expiringInput = filterRoot.querySelector('[name="expiring_days"]');
+                var expiring = expiringInput ? String(expiringInput.value || '').trim() : String(getDefaultExpiringDays());
+                if (expiring) {
+                    params.push('expiring_days=' + encodeURIComponent(expiring));
+                }
             }
         }
         if (params.length) {
@@ -100,20 +137,21 @@
         return base;
     }
 
-    function applyExpiringFilter(expiringDays) {
+    function applyStatusFilter(statusFilter) {
         var filterRoot = document.getElementById('software-filter-form');
         if (!filterRoot) {
             return;
         }
         var expiringInput = filterRoot.querySelector('[name="expiring_days"]');
         var presets = filterRoot.querySelectorAll('.software-filter-preset');
-        var days = expiringDays == null ? '' : String(expiringDays);
+        var nextStatus = statusFilter || 'all';
         presets.forEach(function(btn) {
-            var presetDays = btn.getAttribute('data-expiring-days') || '';
-            btn.classList.toggle('active', presetDays === days);
+            var presetStatus = btn.getAttribute('data-status-filter')
+                || (btn.getAttribute('data-expiring-days') ? 'expiring' : 'all');
+            btn.classList.toggle('active', presetStatus === nextStatus);
         });
         if (expiringInput) {
-            if (days === '') {
+            if (nextStatus !== 'expiring') {
                 expiringInput.disabled = true;
             } else {
                 expiringInput.disabled = false;
@@ -139,14 +177,15 @@
                 return;
             }
             e.preventDefault();
-            applyExpiringFilter(presetBtn.getAttribute('data-expiring-days') || '');
+            var status = presetBtn.getAttribute('data-status-filter')
+                || (presetBtn.getAttribute('data-expiring-days') ? 'expiring' : 'all');
+            applyStatusFilter(status);
         });
 
         var expiringInput = filterRoot.querySelector('[name="expiring_days"]');
         if (expiringInput) {
             expiringInput.addEventListener('change', function() {
-                var activePreset = filterRoot.querySelector('.software-filter-preset.active');
-                if (!activePreset || activePreset.getAttribute('data-expiring-days') === '') {
+                if (getActiveStatusFilter(filterRoot) !== 'expiring') {
                     return;
                 }
                 syncDataUrl();
@@ -159,9 +198,8 @@
                     return;
                 }
                 e.preventDefault();
-                var activePreset = filterRoot.querySelector('.software-filter-preset.active');
-                if (!activePreset || activePreset.getAttribute('data-expiring-days') === '') {
-                    applyExpiringFilter(String(getDefaultExpiringDays()));
+                if (getActiveStatusFilter(filterRoot) !== 'expiring') {
+                    applyStatusFilter('expiring');
                     return;
                 }
                 syncDataUrl();
@@ -297,8 +335,6 @@
             defaultColDef: utils.mergeDefaultColDef(),
             pagination: false,
             domLayout: 'normal',
-            domLayout: 'normal',
-            getRowHeight: function() { return 36; },
             sideBar: 'columns',
             onGridReady: function(params) {
                 utils.registerApi(container.id, params.api);
@@ -311,7 +347,10 @@
                             params.api.setGridOption('rowData', []);
                         }
                     })
-                    .catch(function(err) { console.error('AG Grid (лицензии): ошибка загрузки', err); });
+                    .catch(function(err) {
+                        console.error('AG Grid (лицензии): ошибка загрузки', err);
+                        notify('Не удалось загрузить список лицензий.', 'danger');
+                    });
             },
         };
         var createGrid = window.iasCreateGrid || (window.AgGridFilter && window.AgGridFilter.iasCreateGrid);
@@ -333,17 +372,29 @@
             }
             e.preventDefault();
             var licenseId = deleteBtn.getAttribute('data-software-license-delete');
-            if (!licenseId || !window.confirm('Удалить эту лицензию?')) {
+            if (!licenseId) {
                 return;
             }
-            deleteLicense(licenseId).then(function(res) {
-                if (res && res.success) {
-                    window.refreshSoftwareGrid();
+            confirmAction({
+                title: 'Удаление лицензии',
+                message: 'Удалить эту лицензию? Привязки к технике будут сняты.',
+                confirmText: 'Удалить',
+                cancelText: 'Отмена',
+                variant: 'danger',
+            }).then(function(confirmed) {
+                if (!confirmed) {
                     return;
                 }
-                alert((res && res.message) || 'Не удалось удалить лицензию');
-            }).catch(function() {
-                alert('Ошибка удаления лицензии');
+                deleteLicense(licenseId).then(function(res) {
+                    if (res && res.success) {
+                        notify(res.message || 'Лицензия удалена.', 'success');
+                        window.refreshSoftwareGrid();
+                        return;
+                    }
+                    notify((res && res.message) || 'Не удалось удалить лицензию.', 'danger');
+                }).catch(function() {
+                    notify('Ошибка удаления лицензии.', 'danger');
+                });
             });
         });
     }

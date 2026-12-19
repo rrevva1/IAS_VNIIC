@@ -48,6 +48,7 @@ class DashboardAttentionService
             $widgets[] = $this->buildLicensesExpiringWidget();
             $widgets[] = $this->buildUnsignedCardsWidget();
             $widgets[] = $this->buildDeliveryDraftsWidget();
+            $widgets[] = $this->buildWorkTasksPendingReviewWidget();
         }
 
         if ($this->user->canAccessArm()) {
@@ -61,7 +62,6 @@ class DashboardAttentionService
         if ($this->user->isSupportStaff()) {
             $widgets[] = $this->buildNewTasksWidget();
             $widgets[] = $this->buildTasksInProgressWidget();
-            $widgets[] = $this->buildWorkTasksPendingReviewWidget();
         } elseif ($this->user->isRegularUser()) {
             $widgets[] = $this->buildMyOpenTasksWidget();
         }

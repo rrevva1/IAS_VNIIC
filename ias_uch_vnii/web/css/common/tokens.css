@@ -80,6 +80,10 @@
     --status-danger-fg: #B42318;
     --status-danger-border: #FECDCA;
 
+    --status-info-bg: #EFF6FF;
+    --status-info-fg: #1D4ED8;
+    --status-info-border: #BFDBFE;
+
     --status-neutral-bg: #F2F4F7;
     --status-neutral-fg: #344054;
     --status-neutral-border: #D0D5DD;
@@ -121,10 +125,31 @@
     --ias-font-caption: 0.75rem;        /* 12px */
     --ias-font-display: var(--ias-font-page-title);
 
+    /* Отступы (4px шаг) */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-7: 2rem;
+    --space-8: 2.5rem;
+
     /* Геометрия */
+    --radius-xs: 4px;
     --radius-sm: 6px;
     --radius-md: 8px;
     --radius-lg: 12px;
+    --radius-full: 9999px;
+
+    /* Слои (z-index) */
+    --z-sticky: 100;
+    --z-dropdown: 400;
+    --z-drawer: 1045;
+    --z-modal: 1055;
+    --z-select2: 1060;
+    --z-palette: 1070;
+    --z-toast: 1090;
 
     /* Плотность элементов и таблиц */
     --row-height: 44px;
@@ -194,6 +219,10 @@
     --status-danger-bg: rgba(239, 68, 68, 0.18);
     --status-danger-fg: #FCA5A5;
     --status-danger-border: rgba(239, 68, 68, 0.38);
+
+    --status-info-bg: rgba(56, 189, 248, 0.16);
+    --status-info-fg: #7DD3FC;
+    --status-info-border: rgba(56, 189, 248, 0.35);
 
     --status-neutral-bg: #1E293B;
     --status-neutral-fg: #CBD5E1;

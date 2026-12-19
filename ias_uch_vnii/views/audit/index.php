@@ -6,6 +6,7 @@
 use app\assets\AuditGridAsset;
 use app\models\entities\AuditEvent;
 use yii\helpers\Html;
+use yii\helpers\Json;
 use yii\helpers\Url;
 
 /** @var yii\web\View $this */
@@ -46,6 +47,7 @@ $actionTypeGroups = [
         'task.create' => 'Создание заявки',
         'task.update' => 'Обновление заявки',
         'task.delete' => 'Удаление заявки',
+        'task.change_status' => 'Изменение статуса заявки',
         'task.assign_executor' => 'Назначение исполнителя заявки',
         'task.update_comment' => 'Изменение комментария заявки',
         'attachment.delete' => 'Удаление вложения',
@@ -84,11 +86,48 @@ $actionTypeGroups = [
 ];
 
 $knownActionTypes = [];
+$flatActionLabels = [];
 foreach ($actionTypeGroups as $groupItems) {
     foreach ($groupItems as $code => $label) {
         $knownActionTypes[$code] = true;
+        $flatActionLabels[$code] = $label;
     }
 }
+$flatActionLabels['user.password_reset'] = 'Сброс пароля пользователя';
+
+$objectTypeLabels = [
+    'task' => 'Заявка',
+    'work_task' => 'Задача',
+    'user' => 'Пользователь',
+    'attachment' => 'Вложение',
+    'equipment' => 'Актив',
+    'software' => 'ПО',
+    'license' => 'Лицензия',
+    'equipment_software' => 'ПО на технике',
+    'phone_directory' => 'Телефонный справочник',
+    'card' => 'Карточка закрепления',
+    'delivery' => 'Поставка',
+    'auth' => 'Авторизация',
+    'inventory' => 'Инвентаризация',
+];
+
+$auditLabels = [
+    'actions' => $flatActionLabels,
+    'objects' => $objectTypeLabels + [
+        'reference' => 'НСИ',
+        'system' => 'Система',
+    ],
+    'statuses' => [
+        'success' => 'Успешно',
+        'ok' => 'Успешно',
+        'error' => 'Ошибка',
+        'failed' => 'Ошибка',
+        'fail' => 'Ошибка',
+        'denied' => 'Отказано',
+        'forbidden' => 'Отказано',
+        'warning' => 'Предупреждение',
+    ],
+];
 
 $extraActionTypes = [];
 try {
@@ -187,17 +226,7 @@ $this->params['breadcrumbs'] = [];
             </div>
             <div class="audit-filters__field">
                 <label class="audit-filters__label" for="audit-filter-object">Тип объекта</label>
-                <?= Html::dropDownList('object_type', $filterObjectType, [
-                    '' => '— все —',
-                    'task' => 'Заявка',
-                    'work_task' => 'Задача',
-                    'user' => 'Пользователь',
-                    'attachment' => 'Вложение',
-                    'equipment' => 'Актив',
-                    'software' => 'ПО',
-                    'license' => 'Лицензия',
-                    'equipment_software' => 'ПО на технике',
-                ], [
+                <?= Html::dropDownList('object_type', $filterObjectType, ['' => '— все —'] + $objectTypeLabels, [
                     'class' => 'form-select form-select-sm',
                     'id' => 'audit-filter-object',
                 ]) ?>
@@ -216,7 +245,8 @@ $this->params['breadcrumbs'] = [];
 </div>
 <?php
 $this->registerJs(
-    'window.agGridAuditDataUrl = ' . json_encode(Url::to(['audit/get-grid-data'])) . ';',
+    'window.agGridAuditDataUrl = ' . Json::htmlEncode(Url::to(['audit/get-grid-data'])) . ';' . "\n"
+    . 'window.AuditLabels = ' . Json::htmlEncode($auditLabels) . ';',
     \yii\web\View::POS_HEAD
 );
 ?>

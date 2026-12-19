@@ -68,8 +68,85 @@
         }).then(function(r) { return r.json(); });
     }
 
+    function notify(message, type) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+            return;
+        }
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type === 'danger' ? 'error' : (type || 'info'), message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        return Promise.resolve(window.confirm((options && options.message) || 'Подтвердить действие?'));
+    }
+
+    function bindLicenseEquipmentCounter(root) {
+        var scope = root || document;
+        var picker = scope.querySelector('[data-license-equipment-picker]');
+        if (!picker || picker.dataset.licenseCounterBound === '1') {
+            return;
+        }
+        picker.dataset.licenseCounterBound = '1';
+
+        var countEl = picker.querySelector('[data-license-equipment-count]');
+        var warnEl = picker.querySelector('[data-license-equipment-warning]');
+        var warnTextEl = picker.querySelector('[data-license-equipment-warning-text]');
+        var form = picker.closest('form') || scope;
+        var seatsInput = form ? form.querySelector('[name="License[seats]"]') : null;
+
+        function updateCounter() {
+            var checked = picker.querySelectorAll('input[name="equipment_ids[]"]:checked').length;
+            var seatsVal = seatsInput ? parseInt(seatsInput.value, 10) : NaN;
+            var hasSeats = isFinite(seatsVal) && seatsVal > 0;
+            var isOverLimit = hasSeats && checked > seatsVal;
+
+            if (countEl) {
+                countEl.textContent = 'Выбрано: ' + checked;
+                countEl.classList.remove('bg-secondary', 'bg-primary', 'bg-warning', 'text-dark');
+                if (isOverLimit) {
+                    countEl.classList.add('bg-warning', 'text-dark');
+                } else if (checked > 0) {
+                    countEl.classList.add('bg-primary');
+                } else {
+                    countEl.classList.add('bg-secondary');
+                }
+            }
+
+            if (warnEl) {
+                warnEl.hidden = !isOverLimit;
+                if (isOverLimit && warnTextEl) {
+                    warnTextEl.textContent = 'Превышен лимит лицензий (' + checked + ' из ' + seatsVal + ')';
+                }
+            }
+        }
+
+        picker.addEventListener('change', function(e) {
+            if (e.target && e.target.matches('input[name="equipment_ids[]"]')) {
+                updateCounter();
+            }
+        });
+
+        if (seatsInput) {
+            seatsInput.addEventListener('input', updateCounter);
+            seatsInput.addEventListener('change', updateCounter);
+        }
+
+        updateCounter();
+    }
+
+    window.bindLicenseEquipmentCounter = bindLicenseEquipmentCounter;
+
     window.bindLicenseAttachments = function(root) {
         root = root || document;
+        bindLicenseEquipmentCounter(root);
         var block = root.querySelector('[data-license-attachments-root]');
         if (!block || block.dataset.licenseAttachmentsBound === '1') {
             return;
@@ -97,12 +174,13 @@
                         if (res && res.success) {
                             renderList(listEl, res.attachments || [], licenseId, canEdit);
                             inputEl.value = '';
+                            notify(res.message || 'Файлы загружены.', 'success');
                         } else {
-                            alert((res && res.message) || 'Не удалось загрузить файлы');
+                            notify((res && res.message) || 'Не удалось загрузить файлы.', 'danger');
                         }
                     })
                     .catch(function() {
-                        alert('Ошибка загрузки файлов');
+                        notify('Ошибка загрузки файлов.', 'danger');
                     })
                     .finally(function() {
                         uploadBtn.disabled = false;
@@ -117,22 +195,34 @@
             }
             e.preventDefault();
             var attachmentId = deleteBtn.getAttribute('data-license-attachment-delete');
-            if (!attachmentId || !window.confirm('Удалить файл?')) {
+            if (!attachmentId) {
                 return;
             }
-            var formData = new FormData();
-            formData.append('attachment_id', attachmentId);
-            postFormData(apiUrl('delete-license-attachment', licenseId), formData)
-                .then(function(res) {
-                    if (res && res.success) {
-                        renderList(listEl, res.attachments || [], licenseId, canEdit);
-                    } else {
-                        alert((res && res.message) || 'Не удалось удалить файл');
-                    }
-                })
-                .catch(function() {
-                    alert('Ошибка удаления файла');
-                });
+            confirmAction({
+                title: 'Удаление файла',
+                message: 'Удалить прикреплённый документ?',
+                confirmText: 'Удалить',
+                cancelText: 'Отмена',
+                variant: 'danger',
+            }).then(function(confirmed) {
+                if (!confirmed) {
+                    return;
+                }
+                var formData = new FormData();
+                formData.append('attachment_id', attachmentId);
+                postFormData(apiUrl('delete-license-attachment', licenseId), formData)
+                    .then(function(res) {
+                        if (res && res.success) {
+                            renderList(listEl, res.attachments || [], licenseId, canEdit);
+                            notify(res.message || 'Файл удалён.', 'success');
+                        } else {
+                            notify((res && res.message) || 'Не удалось удалить файл.', 'danger');
+                        }
+                    })
+                    .catch(function() {
+                        notify('Ошибка удаления файла.', 'danger');
+                    });
+            });
         });
     };
 })();

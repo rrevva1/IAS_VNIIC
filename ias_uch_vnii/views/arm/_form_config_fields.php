@@ -33,6 +33,7 @@ $normalizeDate = static function (string $value): string {
     return $value;
 };
 
+$usedFieldIds = [];
 foreach ($fields as $field):
     $name = (string) ($field['name'] ?? '');
     if ($name === '') {
@@ -41,6 +42,20 @@ foreach ($fields as $field):
     $label = (string) ($field['label'] ?? $name);
     $widget = (string) ($field['widget'] ?? '');
     $placeholder = (string) ($field['placeholder'] ?? '');
+    $slug = preg_replace('/[^a-zA-Z0-9_-]+/', '-', $name);
+    $slug = trim((string) $slug, '-');
+    if ($slug === '') {
+        $slug = 'field';
+    }
+    $baseId = 'arm-config-field-' . $slug;
+    $fieldId = $baseId;
+    $suffix = 2;
+    while (isset($usedFieldIds[$fieldId])) {
+        $fieldId = $baseId . '-' . $suffix;
+        $suffix++;
+    }
+    $usedFieldIds[$fieldId] = true;
+
     $fieldClass = 'arm-dynamic-field';
     if ($widget === 'disk-datalist-multi' || $name === 'disk') {
         $fieldClass .= ' arm-dynamic-field--disks';
@@ -50,7 +65,7 @@ foreach ($fields as $field):
     ?>
     <div class="<?= $fieldClass ?>">
         <?php if ($widget === 'cartridge-select' || $name === 'cartridge_procurement'): ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <input type="hidden" name="OrgTechSubmitted" value="1">
             <?php
             $current = trim((string) ($orgTech['cartridge_procurement'] ?? ''));
@@ -62,11 +77,11 @@ foreach ($fields as $field):
                     'yes' => 'Учтен',
                     'no' => 'Не учтен',
                 ],
-                ['class' => 'form-select']
+                ['id' => $fieldId, 'class' => 'form-select']
             );
             ?>
         <?php elseif ($widget === 'choice-select' && !empty($field['options'])): ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <?php
             $options = [];
             foreach ($field['options'] as $opt) {
@@ -77,16 +92,17 @@ foreach ($fields as $field):
                 'PartChar[' . $name . ']',
                 trim((string) ($chars[$name] ?? '')),
                 $options,
-                ['class' => 'form-select']
+                ['id' => $fieldId, 'class' => 'form-select']
             );
             ?>
         <?php elseif ($widget === 'date'): ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <?= Html::input(
                 'date',
                 'PartChar[' . $name . ']',
                 $normalizeDate((string) ($chars[$name] ?? '')),
                 [
+                    'id' => $fieldId,
                     'class' => 'form-control',
                     'data-part' => (string) ($field['part'] ?? ''),
                     'data-char' => (string) ($field['char'] ?? ''),
@@ -94,12 +110,13 @@ foreach ($fields as $field):
                 ]
             ) ?>
         <?php elseif ($widget === 'number'): ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <?= Html::input(
                 'number',
                 'PartChar[' . $name . ']',
                 (string) ($chars[$name] ?? ''),
                 [
+                    'id' => $fieldId,
                     'class' => 'form-control',
                     'min' => 0,
                     'max' => 30,
@@ -111,11 +128,12 @@ foreach ($fields as $field):
                 ]
             ) ?>
         <?php elseif ($widget === 'textarea'): ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <?= Html::textarea(
                 'PartChar[' . $name . ']',
                 (string) ($chars[$name] ?? ''),
                 [
+                    'id' => $fieldId,
                     'class' => 'form-control',
                     'rows' => 4,
                     'placeholder' => $placeholder !== '' ? $placeholder : null,
@@ -142,11 +160,12 @@ foreach ($fields as $field):
                 $listId = 'arm-ip-datalist';
             }
             ?>
-            <label class="form-label"><?= Html::encode($label) ?></label>
+            <label class="form-label" for="<?= Html::encode($fieldId) ?>"><?= Html::encode($label) ?></label>
             <?= Html::textInput(
                 'PartChar[' . $name . ']',
                 (string) ($chars[$name] ?? ''),
                 [
+                    'id' => $fieldId,
                     'class' => 'form-control',
                     'list' => $listId,
                     'autocomplete' => 'off',

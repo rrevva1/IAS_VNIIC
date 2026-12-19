@@ -51,10 +51,17 @@
     }
 
     function showToast(message, isError) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(String(message), isError ? 'danger' : 'success');
+            return;
+        }
         var el = document.getElementById('workTaskBoardToast');
         if (!el) {
             if (isError) {
-                alert(message);
+                console.error(message);
             }
             return;
         }
@@ -65,6 +72,14 @@
         showToast._timer = setTimeout(function() {
             el.hidden = true;
         }, 4000);
+    }
+
+    function confirmWorkTaskAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        var text = (options && (options.message || options.title)) || 'Подтвердить действие?';
+        return Promise.resolve(window.confirm(text));
     }
 
     function updateBoardCard(res, taskId) {
@@ -144,40 +159,48 @@
             var bulkUrl = config.bulkConfirmUrl || '/index.php?r=work-tasks/bulk-confirm';
             var confirmText = 'Подтвердить выполнение всех задач (' + count
                 + ') в статусе «Выполнена»? Они будут переведены в статус «Закрыта».';
-            if (!window.confirm(confirmText)) {
-                return;
-            }
-
-            var form = document.querySelector('.work-tasks-command-form');
-            var payload = { filter: 'active' };
-            if (form) {
-                var qInput = form.querySelector('[name="q"]');
-                if (qInput && qInput.value.trim() !== '') {
-                    payload.q = qInput.value.trim();
+            confirmWorkTaskAction({
+                title: 'Массовое подтверждение задач',
+                message: confirmText,
+                confirmText: 'Подтвердить все',
+                cancelText: 'Отмена',
+                variant: 'primary',
+            }).then(function(confirmed) {
+                if (!confirmed) {
+                    return;
                 }
-                var executorSelect = form.querySelector('[name="executor_id"]');
-                if (executorSelect && executorSelect.value !== '') {
-                    payload.executor_id = executorSelect.value;
-                }
-            }
 
-            bulkBtn.disabled = true;
-            postForm(bulkUrl, payload)
-                .then(function(res) {
-                    if (res.success || (res.confirmed && res.confirmed > 0)) {
-                        showToast(res.message || 'Готово', false);
-                        window.setTimeout(function() {
-                            window.location.reload();
-                        }, 600);
-                    } else {
-                        showToast(res.message || 'Не удалось подтвердить задачи', true);
-                        bulkBtn.disabled = false;
+                var form = document.querySelector('.work-tasks-command-form');
+                var payload = { filter: 'active' };
+                if (form) {
+                    var qInput = form.querySelector('[name="q"]');
+                    if (qInput && qInput.value.trim() !== '') {
+                        payload.q = qInput.value.trim();
                     }
-                })
-                .catch(function() {
-                    showToast('Ошибка сети', true);
-                    bulkBtn.disabled = false;
-                });
+                    var executorSelect = form.querySelector('[name="executor_id"]');
+                    if (executorSelect && executorSelect.value !== '') {
+                        payload.executor_id = executorSelect.value;
+                    }
+                }
+
+                bulkBtn.disabled = true;
+                postForm(bulkUrl, payload)
+                    .then(function(res) {
+                        if (res.success || (res.confirmed && res.confirmed > 0)) {
+                            showToast(res.message || 'Готово', false);
+                            window.setTimeout(function() {
+                                window.location.reload();
+                            }, 600);
+                        } else {
+                            showToast(res.message || 'Не удалось подтвердить задачи', true);
+                            bulkBtn.disabled = false;
+                        }
+                    })
+                    .catch(function() {
+                        showToast('Ошибка сети', true);
+                        bulkBtn.disabled = false;
+                    });
+            });
             return;
         }
 
@@ -191,27 +214,35 @@
         if (!url || !taskId) {
             return;
         }
-        if (!window.confirm('Удалить задачу №' + taskId + '?')) {
-            return;
-        }
-        deleteBtn.disabled = true;
-        postForm(url, {})
-            .then(function(res) {
-                if (res.success) {
-                    if (typeof window.workTasksBoardRemoveCard === 'function') {
-                        window.workTasksBoardRemoveCard(taskId);
+        confirmWorkTaskAction({
+            title: 'Удаление задачи',
+            message: 'Удалить задачу №' + taskId + '?',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger',
+        }).then(function(confirmed) {
+            if (!confirmed) {
+                return;
+            }
+            deleteBtn.disabled = true;
+            postForm(url, {})
+                .then(function(res) {
+                    if (res.success) {
+                        if (typeof window.workTasksBoardRemoveCard === 'function') {
+                            window.workTasksBoardRemoveCard(taskId);
+                        }
+                        closeViewModal();
+                        showToast(res.message || 'Задача удалена', false);
+                    } else {
+                        showToast(res.message || 'Ошибка', true);
+                        deleteBtn.disabled = false;
                     }
-                    closeViewModal();
-                    showToast(res.message || 'Задача удалена', false);
-                } else {
-                    showToast(res.message || 'Ошибка', true);
+                })
+                .catch(function() {
+                    showToast('Ошибка сети', true);
                     deleteBtn.disabled = false;
-                }
-            })
-            .catch(function() {
-                showToast('Ошибка сети', true);
-                deleteBtn.disabled = false;
-            });
+                });
+        });
     });
 
     document.addEventListener('submit', function(e) {

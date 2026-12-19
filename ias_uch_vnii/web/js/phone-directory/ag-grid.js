@@ -8,6 +8,26 @@
     var fitTimer = null;
     var suppressFitUntil = 0;
 
+    function notify(message, type) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(message, type === 'error' ? 'danger' : (type || 'info'));
+            return;
+        }
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type === 'danger' ? 'error' : (type || 'info'), message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        return Promise.resolve(window.confirm((options && options.message) || 'Подтвердить действие?'));
+    }
+
     function escapeHtml(text) {
         if (text == null) {
             return '';
@@ -62,7 +82,11 @@
                 minWidth: 160,
                 filter: 'agTextColumnFilter',
                 cellRenderer: function(params) {
-                    return emptyDash(params.value);
+                    var html = emptyDash(params.value);
+                    if (params.data && params.data.is_published === false) {
+                        html += ' <span class="badge bg-secondary ms-1">Скрыт</span>';
+                    }
+                    return html;
                 },
             },
             {
@@ -179,20 +203,76 @@
         }
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(function() {
-                if (window.yii && window.yii.alert) {
-                    return;
-                }
-            }).catch(function() {});
+                notify('Номер скопирован', 'success');
+            }).catch(function() {
+                notify('Не удалось скопировать номер', 'warning');
+            });
             return;
         }
         var ta = document.createElement('textarea');
         ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
+        var copied = false;
         try {
-            document.execCommand('copy');
+            copied = document.execCommand('copy');
         } catch (e) { /* ignore */ }
         document.body.removeChild(ta);
+        if (copied) {
+            notify('Номер скопирован', 'success');
+        } else {
+            notify('Не удалось скопировать номер', 'warning');
+        }
+    }
+
+    function shouldIncludeUnpublished() {
+        var toggle = document.getElementById('phoneDirectoryShowUnpublished')
+            || document.querySelector('[data-pd-include-unpublished]');
+        return !!(toggle && toggle.checked);
+    }
+
+    function resolveDataUrl() {
+        var container = document.getElementById('agGridPhoneDirectoryContainer');
+        var url = typeof window.buildPhoneDirectoryDataUrl === 'function'
+            ? window.buildPhoneDirectoryDataUrl()
+            : ((container && container.dataset.url) || '/index.php?r=phone-directory/get-grid-data');
+        if (shouldIncludeUnpublished() && url.indexOf('include_unpublished=') === -1) {
+            url += (url.indexOf('?') >= 0 ? '&' : '?') + 'include_unpublished=1';
+        }
+        return url;
+    }
+
+    function resolveEmptyMessage() {
+        var container = document.getElementById('agGridPhoneDirectoryContainer');
+        if (window.phoneDirectoryFilter === 'my_department') {
+            if (container && container.dataset.userHasDepartment === '0') {
+                return 'В вашем профиле не указано подразделение — обратитесь к администратору для заполнения отдела.';
+            }
+            return 'В вашем подразделении пока нет записей в справочнике.';
+        }
+        return 'Нет записей в справочнике';
+    }
+
+    function updateNoRowsOverlay(rowCount) {
+        if (!gridApi) {
+            return;
+        }
+        var msg = resolveEmptyMessage();
+        if (typeof gridApi.setGridOption === 'function') {
+            gridApi.setGridOption(
+                'overlayNoRowsTemplate',
+                '<span class="ag-overlay-no-rows-center">' + escapeHtml(msg) + '</span>'
+            );
+        }
+        if (rowCount === 0) {
+            if (typeof gridApi.showNoRowsOverlay === 'function') {
+                gridApi.showNoRowsOverlay();
+            }
+        } else if (typeof gridApi.hideOverlay === 'function') {
+            gridApi.hideOverlay();
+        }
     }
 
     function csrfParams() {
@@ -210,19 +290,19 @@
         fetch(url)
             .then(function(r) { return r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)); })
             .then(function(result) {
-                if (result && result.success && result.data) {
-                    gridApi.setGridOption('rowData', result.data);
-                    if (result.last_updated) {
-                        updateLastUpdated(result.last_updated);
-                    }
-                } else {
-                    gridApi.setGridOption('rowData', []);
+                var rows = (result && result.success && Array.isArray(result.data)) ? result.data : [];
+                gridApi.setGridOption('rowData', rows);
+                if (result && result.last_updated) {
+                    updateLastUpdated(result.last_updated);
                 }
+                updateNoRowsOverlay(rows.length);
                 fitColumns(true);
             })
             .catch(function(err) {
                 console.error('AG Grid (справочник): ошибка загрузки', err);
                 gridApi.setGridOption('rowData', []);
+                updateNoRowsOverlay(0);
+                notify('Не удалось загрузить телефонный справочник.', 'danger');
             });
     }
 
@@ -246,33 +326,45 @@
             if (deleteBtn) {
                 e.preventDefault();
                 var id = deleteBtn.getAttribute('data-pd-delete');
-                if (!id || !confirm('Удалить запись из справочника?')) {
+                if (!id) {
                     return;
                 }
-                var deleteUrl = container.dataset.deleteUrl || '';
-                var sep = deleteUrl.indexOf('?') >= 0 ? '&' : '?';
-                var body = csrfParams();
-                fetch(deleteUrl + sep + 'id=' + encodeURIComponent(id), {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: Object.keys(body).map(function(k) {
-                        return encodeURIComponent(k) + '=' + encodeURIComponent(body[k]);
-                    }).join('&'),
-                })
-                    .then(function(r) { return r.json(); })
-                    .then(function(result) {
-                        if (result && result.success) {
-                            window.refreshPhoneDirectoryGrid();
-                        } else {
-                            alert((result && result.message) || 'Не удалось удалить запись');
-                        }
+                confirmAction({
+                    title: 'Удаление записи',
+                    message: 'Удалить запись из телефонного справочника?',
+                    confirmText: 'Удалить',
+                    cancelText: 'Отмена',
+                    variant: 'danger',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
+                    }
+                    var deleteUrl = container.dataset.deleteUrl || '';
+                    var sep = deleteUrl.indexOf('?') >= 0 ? '&' : '?';
+                    var body = csrfParams();
+                    fetch(deleteUrl + sep + 'id=' + encodeURIComponent(id), {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: Object.keys(body).map(function(k) {
+                            return encodeURIComponent(k) + '=' + encodeURIComponent(body[k]);
+                        }).join('&'),
                     })
-                    .catch(function() {
-                        alert('Ошибка при удалении записи');
-                    });
+                        .then(function(r) { return r.json(); })
+                        .then(function(result) {
+                            if (result && result.success) {
+                                notify(result.message || 'Запись удалена.', 'success');
+                                window.refreshPhoneDirectoryGrid();
+                            } else {
+                                notify((result && result.message) || 'Не удалось удалить запись.', 'danger');
+                            }
+                        })
+                        .catch(function() {
+                            notify('Ошибка при удалении записи.', 'danger');
+                        });
+                });
             }
         });
     }
@@ -285,38 +377,56 @@
             });
         }
 
+        var showUnpublishedToggle = document.getElementById('phoneDirectoryShowUnpublished')
+            || document.querySelector('[data-pd-include-unpublished]');
+        if (showUnpublishedToggle) {
+            showUnpublishedToggle.addEventListener('change', function() {
+                window.refreshPhoneDirectoryGrid();
+            });
+        }
+
         var syncBtn = document.getElementById('phoneDirectorySyncBtn');
         if (syncBtn) {
             syncBtn.addEventListener('click', function() {
-                if (!confirm('Синхронизировать записи сотрудников из пользователей системы?')) {
-                    return;
-                }
-                var syncUrl = container.dataset.syncUrl || '';
-                var body = csrfParams();
-                syncBtn.disabled = true;
-                fetch(syncUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: Object.keys(body).map(function(k) {
-                        return encodeURIComponent(k) + '=' + encodeURIComponent(body[k]);
-                    }).join('&'),
-                })
-                    .then(function(r) { return r.json(); })
-                    .then(function(result) {
-                        alert((result && result.message) || 'Готово');
-                        if (result && result.success) {
-                            window.refreshPhoneDirectoryGrid();
-                        }
+                confirmAction({
+                    title: 'Синхронизация справочника',
+                    message: 'Синхронизировать записи сотрудников из пользователей системы?',
+                    confirmText: 'Синхронизировать',
+                    cancelText: 'Отмена',
+                    variant: 'primary',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
+                    }
+                    var syncUrl = container.dataset.syncUrl || '';
+                    var body = csrfParams();
+                    syncBtn.disabled = true;
+                    fetch(syncUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: Object.keys(body).map(function(k) {
+                            return encodeURIComponent(k) + '=' + encodeURIComponent(body[k]);
+                        }).join('&'),
                     })
-                    .catch(function() {
-                        alert('Ошибка синхронизации');
-                    })
-                    .finally(function() {
-                        syncBtn.disabled = false;
-                    });
+                        .then(function(r) { return r.json(); })
+                        .then(function(result) {
+                            if (result && result.success) {
+                                notify(result.message || 'Синхронизация выполнена.', 'success');
+                                window.refreshPhoneDirectoryGrid();
+                            } else {
+                                notify((result && result.message) || 'Не удалось выполнить синхронизацию.', 'danger');
+                            }
+                        })
+                        .catch(function() {
+                            notify('Ошибка синхронизации.', 'danger');
+                        })
+                        .finally(function() {
+                            syncBtn.disabled = false;
+                        });
+                });
             });
         }
     }
@@ -373,10 +483,7 @@
                 gridApi = params.api;
                 window.phoneDirectoryGridApi = gridApi;
                 container.classList.remove('users-grid-loading');
-                var dataUrl = typeof window.buildPhoneDirectoryDataUrl === 'function'
-                    ? window.buildPhoneDirectoryDataUrl()
-                    : (container.dataset.url || '/index.php?r=phone-directory/get-grid-data');
-                loadGridData(dataUrl);
+                loadGridData(resolveDataUrl());
             },
             onFirstDataRendered: function() {
                 fitColumns(true);
@@ -413,10 +520,7 @@
         if (!gridApi) {
             return;
         }
-        var dataUrl = typeof window.buildPhoneDirectoryDataUrl === 'function'
-            ? window.buildPhoneDirectoryDataUrl()
-            : '/index.php?r=phone-directory/get-grid-data';
-        loadGridData(dataUrl);
+        loadGridData(resolveDataUrl());
     };
 
     if (document.readyState === 'loading') {

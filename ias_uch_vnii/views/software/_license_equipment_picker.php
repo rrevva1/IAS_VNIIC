@@ -11,9 +11,22 @@ use yii\helpers\Html;
 $equipmentRows = $equipmentRows ?? [];
 $selectedEquipmentIds = array_map('intval', $selectedEquipmentIds ?? []);
 $selectedMap = array_fill_keys($selectedEquipmentIds, true);
+$selectedCount = count($selectedEquipmentIds);
 ?>
 <div class="software-license-equipment-picker mb-0" data-license-equipment-picker>
-    <label class="form-label software-license-equipment-picker__search-label" for="license-equipment-search">Поиск техники</label>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+        <label class="form-label software-license-equipment-picker__search-label mb-0" for="license-equipment-search">Поиск техники</label>
+        <div class="d-flex flex-wrap align-items-center gap-1" aria-live="polite">
+            <span class="badge <?= $selectedCount > 0 ? 'bg-primary' : 'bg-secondary' ?>"
+                  data-license-equipment-count>Выбрано: <?= $selectedCount ?></span>
+            <span class="badge bg-warning text-dark"
+                  data-license-equipment-warning
+                  role="status"
+                  hidden>
+                <i class="fas fa-triangle-exclamation me-1" aria-hidden="true"></i><span data-license-equipment-warning-text>Превышено количество лицензий</span>
+            </span>
+        </div>
+    </div>
     <input type="search"
            class="form-control form-control-sm software-license-equipment-picker__search mb-2"
            id="license-equipment-search"

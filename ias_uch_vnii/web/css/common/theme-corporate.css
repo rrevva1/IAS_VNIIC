@@ -450,6 +450,10 @@ body.app-body .select2-container--bootstrap-5.select2-container--open .select2-s
     box-shadow: var(--focus-ring);
 }
 
+body.app-body .select2-container--open {
+    z-index: var(--z-select2);
+}
+
 body.app-body .select2-container--bootstrap-5 .select2-dropdown {
     background-color: var(--bg-elevated);
     border-color: var(--border-strong);
@@ -514,6 +518,12 @@ body.app-body .badge {
     background-color: var(--status-danger-bg);
     color: var(--status-danger-fg);
     border-color: var(--status-danger-border);
+}
+
+.ias-badge--info {
+    background-color: var(--status-info-bg);
+    color: var(--status-info-fg);
+    border-color: var(--status-info-border);
 }
 
 .ias-badge--neutral {
@@ -941,4 +951,1199 @@ body.app-body .ag-theme-quartz .ag-paging-panel {
     background: #1A2436;
     color: #F1F5F9;
     border-color: #334155;
+}
+
+/* ==========================================================================
+   13. Верхняя панель (Topbar), Breadcrumbs, Sync-бейдж и Быстрое создание
+   ========================================================================== */
+.ias-topbar {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: var(--space-2) var(--space-4);
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-default);
+    color: var(--text-primary);
+}
+
+[data-density="compact"] .ias-topbar {
+    min-height: 44px;
+    padding: var(--space-1) var(--space-3);
+    gap: var(--space-2);
+}
+
+.ias-topbar__left,
+.ias-topbar__right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ias-topbar__left {
+    flex: 1 1 auto;
+}
+
+.ias-topbar__right {
+    flex: 0 0 auto;
+}
+
+.ias-breadcrumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--ias-font-body);
+    color: var(--text-muted);
+    min-width: 0;
+    overflow: hidden;
+}
+
+.ias-breadcrumbs > li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.ias-breadcrumbs > li + li::before {
+    content: '/';
+    color: var(--text-muted);
+    opacity: 0.6;
+    margin-right: var(--space-1);
+    flex-shrink: 0;
+}
+
+.ias-breadcrumbs a {
+    color: var(--text-secondary);
+    text-decoration: none;
+    border-radius: var(--radius-xs);
+    padding: 0.1rem 0.25rem;
+    transition: color 0.15s ease, background-color 0.15s ease;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-breadcrumbs a:hover {
+    color: var(--accent-primary);
+    background: var(--accent-soft);
+}
+
+.ias-breadcrumbs > li:last-child,
+.ias-breadcrumbs > li[aria-current="page"] {
+    color: var(--text-primary);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Триггер Command Palette (Ctrl+K) */
+.ias-cmdk-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--control-height);
+    min-width: 190px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+    font-size: var(--ias-font-body);
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ias-cmdk-trigger:hover {
+    background: var(--bg-surface);
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+}
+
+.ias-cmdk-trigger:focus-visible {
+    box-shadow: var(--focus-ring);
+}
+
+.ias-cmdk-trigger__text {
+    flex: 1 1 auto;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-cmdk-trigger kbd {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--text-secondary);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xs);
+    box-shadow: 0 1px 0 var(--border-default);
+}
+
+/* Индикатор синхронизации */
+.ias-sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--status-neutral-border);
+    background: var(--status-neutral-bg);
+    color: var(--status-neutral-fg);
+    font-size: var(--ias-font-caption);
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.ias-sync-badge[hidden] {
+    display: none !important;
+}
+
+.ias-sync-badge::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: var(--radius-full);
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.ias-sync-badge--ok {
+    background: var(--status-ok-bg);
+    color: var(--status-ok-fg);
+    border-color: var(--status-ok-border);
+}
+
+.ias-sync-badge--warn {
+    background: var(--status-warn-bg);
+    color: var(--status-warn-fg);
+    border-color: var(--status-warn-border);
+}
+
+.ias-sync-badge--error {
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+    border-color: var(--status-danger-border);
+}
+
+/* Кнопка быстрого создания в Topbar */
+.ias-quick-create {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.ias-quick-create .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+}
+
+.ias-quick-create .dropdown-menu {
+    z-index: var(--z-dropdown);
+    min-width: 230px;
+    padding: var(--space-1);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-md);
+}
+
+.ias-quick-create .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--radius-sm);
+    font-size: var(--ias-font-body);
+    color: var(--text-primary);
+}
+
+.ias-quick-create .dropdown-item:hover,
+.ias-quick-create .dropdown-item:focus {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+}
+
+.ias-quick-create .dropdown-item i {
+    width: 1rem;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+[data-density="compact"] .ias-quick-create .dropdown-item {
+    padding: 0.32rem 0.55rem;
+}
+
+/* ==========================================================================
+   14. Профиль в сайдбаре и поповер профиля (.ias-profile-btn / .ias-profile-popover)
+   ========================================================================== */
+.ias-profile-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 0.45rem 0.55rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-md);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--sidebar-text);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ias-profile-btn:hover,
+.ias-profile-btn[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.22);
+    color: #FFFFFF;
+}
+
+.sidebar:not(.expanded) .ias-profile-btn {
+    justify-content: center;
+    padding: 0.45rem;
+}
+
+.ias-profile-btn__avatar {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    background: rgba(59, 130, 246, 0.35);
+    color: #DBEAFE;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 700;
+}
+
+.ias-profile-btn__meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.ias-profile-btn__name {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #F8FAFC;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-profile-btn__role {
+    font-size: 0.7rem;
+    color: var(--sidebar-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-profile-btn__chevron {
+    flex: 0 0 auto;
+    color: var(--sidebar-text-muted);
+    font-size: 0.75rem;
+}
+
+.sidebar:not(.expanded) .ias-profile-btn__meta,
+.sidebar:not(.expanded) .ias-profile-btn__chevron {
+    display: none;
+}
+
+.ias-profile-popover {
+    position: fixed;
+    left: var(--space-3);
+    bottom: 64px;
+    z-index: var(--z-dropdown);
+    width: 260px;
+    max-width: calc(100vw - 1.5rem);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    padding: var(--space-1);
+    font-family: var(--font-sans);
+    animation: ias-confirm-pop 140ms ease-out;
+}
+
+.ias-profile-popover[hidden] {
+    display: none !important;
+}
+
+.ias-profile-popover__header {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border-default);
+    margin-bottom: var(--space-1);
+}
+
+.ias-profile-popover__name {
+    font-size: var(--ias-font-body);
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+    word-break: break-word;
+}
+
+.ias-profile-popover__sub {
+    font-size: var(--ias-font-caption);
+    color: var(--text-muted);
+}
+
+.ias-profile-popover__divider {
+    height: 1px;
+    margin: var(--space-1) 0;
+    background: var(--border-default);
+}
+
+.ias-profile-popover__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: 100%;
+    padding: 0.48rem 0.65rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-primary) !important;
+    font-size: var(--ias-font-body);
+    text-decoration: none;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.ias-profile-popover__item:hover,
+.ias-profile-popover__item:focus-visible {
+    background: var(--bg-subtle);
+    color: var(--text-primary) !important;
+}
+
+.ias-profile-popover__item-main {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+}
+
+.ias-profile-popover__item i {
+    width: 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.ias-profile-popover__value {
+    font-size: var(--ias-font-caption);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.ias-profile-popover__item--danger {
+    color: var(--status-danger-fg) !important;
+}
+
+.ias-profile-popover__item--danger i {
+    color: var(--status-danger-fg);
+}
+
+.ias-profile-popover__item--danger:hover,
+.ias-profile-popover__item--danger:focus-visible {
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg) !important;
+}
+
+[data-density="compact"] .ias-profile-popover__item {
+    padding: 0.35rem 0.55rem;
+}
+
+/* ==========================================================================
+   15. Правый Slide-over Drawer (.ias-drawer) и Skeleton (.ias-skeleton)
+   ========================================================================== */
+.ias-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-drawer);
+    display: flex;
+    justify-content: flex-end;
+    background: var(--backdrop-bg);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 180ms ease, visibility 180ms ease;
+}
+
+.ias-drawer-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.ias-drawer {
+    width: 600px;
+    max-width: 100vw;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border-left: 1px solid var(--border-default);
+    box-shadow: var(--shadow-lg);
+    font-family: var(--font-sans);
+    transform: translateX(100%);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    outline: none;
+}
+
+.ias-drawer-backdrop.is-open .ias-drawer {
+    transform: translateX(0);
+}
+
+.ias-drawer__header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    background: var(--bg-subtle);
+    border-bottom: 1px solid var(--border-default);
+}
+
+.ias-drawer__heading {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ias-drawer__title {
+    margin: 0;
+    font-size: var(--ias-font-section-title);
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.ias-drawer__subtitle {
+    margin: var(--space-1) 0 0;
+    font-size: var(--ias-font-caption);
+    color: var(--text-muted);
+    line-height: 1.35;
+}
+
+.ias-drawer__subtitle[hidden] {
+    display: none;
+}
+
+.ias-drawer__close {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.ias-drawer__close:hover {
+    background: var(--bg-surface);
+    border-color: var(--border-default);
+    color: var(--text-primary);
+}
+
+.ias-drawer__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: var(--space-5);
+    min-height: 0;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ias-drawer__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-5);
+    background: var(--bg-subtle);
+    border-top: 1px solid var(--border-default);
+}
+
+.ias-drawer__footer[hidden],
+.ias-drawer__footer:empty {
+    display: none;
+}
+
+[data-density="compact"] .ias-drawer__header {
+    padding: var(--space-3) var(--space-4);
+}
+
+[data-density="compact"] .ias-drawer__body {
+    padding: var(--space-4);
+}
+
+[data-density="compact"] .ias-drawer__footer {
+    padding: var(--space-2) var(--space-4);
+}
+
+.ias-drawer__error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-3);
+    padding: var(--space-7) var(--space-4);
+    border: 1px solid var(--status-danger-border);
+    border-radius: var(--radius-md);
+    background: var(--status-danger-bg);
+    color: var(--status-danger-fg);
+}
+
+.ias-drawer__error-icon {
+    font-size: 1.75rem;
+}
+
+.ias-drawer__error-title {
+    margin: 0;
+    font-size: var(--ias-font-heading);
+    font-weight: 600;
+    color: var(--status-danger-fg);
+}
+
+.ias-drawer__error-msg {
+    margin: 0;
+    font-size: var(--ias-font-body);
+    color: var(--text-secondary);
+}
+
+/* Skeleton shimmer */
+.ias-skeleton {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(
+        90deg,
+        var(--bg-subtle) 25%,
+        var(--border-default) 37%,
+        var(--bg-subtle) 63%
+    );
+    background-size: 400% 100%;
+    animation: ias-skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.ias-skeleton--title {
+    height: 1.25rem;
+    width: 55%;
+    margin-bottom: var(--space-3);
+}
+
+.ias-skeleton--line {
+    height: 0.875rem;
+    width: 100%;
+    margin-bottom: var(--space-2);
+}
+
+.ias-skeleton--short {
+    width: 68%;
+}
+
+.ias-skeleton--block {
+    height: 5.5rem;
+    width: 100%;
+    border-radius: var(--radius-md);
+    margin: var(--space-3) 0;
+}
+
+@keyframes ias-skeleton-shimmer {
+    0% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0 50%;
+    }
+}
+
+/* ==========================================================================
+   16. Command Palette (.ias-cmdk)
+   ========================================================================== */
+.ias-cmdk-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-palette);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: min(12vh, 92px) var(--space-4) var(--space-4);
+    background: var(--backdrop-bg);
+    backdrop-filter: blur(2px);
+    animation: ias-confirm-fade 120ms ease-out;
+}
+
+.ias-cmdk-backdrop[hidden] {
+    display: none !important;
+}
+
+.ias-cmdk {
+    width: min(620px, 100%);
+    max-height: min(72vh, 540px);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    font-family: var(--font-sans);
+    animation: ias-confirm-pop 140ms ease-out;
+}
+
+.ias-cmdk__header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-default);
+    background: var(--bg-surface);
+}
+
+.ias-cmdk__search-icon {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    flex-shrink: 0;
+}
+
+.ias-cmdk__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.95rem;
+    font-family: var(--font-sans);
+    line-height: 1.4;
+    outline: none;
+    caret-color: auto;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ias-cmdk__input::placeholder {
+    color: var(--text-muted);
+}
+
+.ias-cmdk__clear {
+    border: 0;
+    background: transparent;
+    color: var(--text-muted);
+    padding: 0.15rem 0.35rem;
+    border-radius: var(--radius-xs);
+    cursor: pointer;
+}
+
+.ias-cmdk__clear:hover {
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+}
+
+.ias-cmdk__list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: var(--space-2);
+    min-height: 0;
+}
+
+.ias-cmdk__group + .ias-cmdk__group {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-default);
+}
+
+.ias-cmdk__group-title {
+    padding: var(--space-1) var(--space-3);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.ias-cmdk__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    width: 100%;
+    padding: 0.55rem var(--space-3);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-primary);
+    font-size: var(--ias-font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.ias-cmdk__item.is-active,
+.ias-cmdk__item[aria-selected="true"] {
+    background: var(--accent-soft);
+    color: var(--text-primary);
+    box-shadow: inset 3px 0 0 var(--accent-primary);
+}
+
+.ias-cmdk__item-main {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.ias-cmdk__item-icon {
+    width: 1.25rem;
+    text-align: center;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+.ias-cmdk__item.is-active .ias-cmdk__item-icon,
+.ias-cmdk__item[aria-selected="true"] .ias-cmdk__item-icon {
+    color: var(--accent-primary);
+}
+
+.ias-cmdk__item-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.ias-cmdk__item-label {
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-cmdk__item-label mark {
+    background: var(--status-warn-bg);
+    color: inherit;
+    padding: 0 0.1rem;
+    border-radius: 2px;
+}
+
+.ias-cmdk__item-sub {
+    font-size: var(--ias-font-caption);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ias-cmdk__kbd {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.42rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-xs);
+    white-space: nowrap;
+}
+
+.ias-cmdk__empty {
+    padding: var(--space-6) var(--space-4);
+    text-align: center;
+    color: var(--text-muted);
+    font-size: var(--ias-font-body);
+}
+
+.ias-cmdk__empty i {
+    display: block;
+    font-size: 1.5rem;
+    margin-bottom: var(--space-2);
+    opacity: 0.65;
+}
+
+.ias-cmdk__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: var(--bg-subtle);
+    border-top: 1px solid var(--border-default);
+    font-size: var(--ias-font-caption);
+    color: var(--text-muted);
+}
+
+.ias-cmdk__hints {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.ias-cmdk__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+[data-density="compact"] .ias-cmdk__item {
+    padding: 0.4rem var(--space-3);
+}
+
+/* ==========================================================================
+   17. Карточка события аудита в Drawer (.ias-audit-json / .ias-audit-error)
+   ========================================================================== */
+.ias-audit-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.ias-audit-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+}
+
+.ias-audit-meta__item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+
+.ias-audit-meta__item--full {
+    grid-column: 1 / -1;
+}
+
+.ias-audit-meta__label {
+    font-size: var(--ias-font-caption);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.ias-audit-meta__value {
+    margin: 0;
+    font-size: var(--ias-font-body);
+    color: var(--text-primary);
+    word-break: break-word;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.ias-audit-code {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: var(--radius-xs);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    color: var(--text-secondary);
+}
+
+.ias-audit-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.ias-audit-section__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.ias-audit-section__title {
+    margin: 0;
+    font-size: var(--ias-font-heading);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ias-audit-error {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--status-danger-bg);
+    border: 1px solid var(--status-danger-border);
+    color: var(--status-danger-fg);
+    font-size: var(--ias-font-body);
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ias-audit-json {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    max-height: 360px;
+    overflow: auto;
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    white-space: pre;
+    tab-size: 2;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ias-audit-json--empty {
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    white-space: normal;
+}
+
+[data-theme="dark"] .ias-audit-json {
+    background: var(--bg-canvas);
+    border-color: var(--border-strong);
+}
+
+.ag-row-hover .ias-audit-detail-btn {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+/* ==========================================================================
+   18. Панель массовых действий (.ias-bulk-bar), Пустые состояния (.ias-empty-state)
+       и Поле секрета (.ias-vault-field)
+   ========================================================================== */
+.ias-bulk-bar {
+    position: sticky;
+    bottom: var(--space-4);
+    z-index: var(--z-sticky);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    margin-top: var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--accent-border);
+    box-shadow: var(--shadow-lg);
+}
+
+.ias-bulk-bar--top {
+    top: 60px;
+    bottom: auto;
+    margin-top: 0;
+    margin-bottom: var(--space-3);
+}
+
+.ias-bulk-bar[hidden] {
+    display: none !important;
+}
+
+.ias-bulk-bar__count {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.ias-bulk-bar__actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+[data-density="compact"] .ias-bulk-bar {
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+}
+
+.ias-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: var(--space-2);
+    padding: var(--space-8) var(--space-5);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+}
+
+.ias-empty-state__icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    color: var(--text-muted);
+    font-size: 1.25rem;
+    margin-bottom: var(--space-1);
+}
+
+.ias-empty-state__title {
+    margin: 0;
+    font-size: var(--ias-font-section-title);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.ias-empty-state__text {
+    margin: 0;
+    max-width: 30rem;
+    font-size: var(--ias-font-body);
+    color: var(--text-muted);
+}
+
+.ias-empty-state__actions {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+}
+
+.ias-vault-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 100%;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    background: var(--bg-subtle);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: var(--ias-font-body);
+}
+
+.ias-vault-field__value {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    letter-spacing: 0.04em;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.ias-vault-field__value.is-masked {
+    letter-spacing: 0.14em;
+    color: var(--text-muted);
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.ias-vault-field__actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+   19. Адаптив компонентов и prefers-reduced-motion
+   ========================================================================== */
+@media (max-width: 767.98px) {
+    .ias-topbar {
+        padding: var(--space-2) var(--space-3);
+        gap: var(--space-2);
+    }
+
+    .ias-cmdk-trigger {
+        min-width: 0;
+        padding: 0 var(--space-2);
+    }
+
+    .ias-cmdk-trigger__text,
+    .ias-cmdk-trigger kbd {
+        display: none;
+    }
+
+    .ias-audit-meta {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ias-drawer-backdrop,
+    .ias-drawer,
+    .ias-cmdk-backdrop,
+    .ias-cmdk,
+    .ias-profile-popover,
+    .ias-skeleton {
+        animation: none !important;
+        transition: none !important;
+    }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use app\assets\PhoneDirectoryAsset;
+use app\assets\UserSelectAsset;
 use yii\helpers\Html;
 use yii\helpers\Url;
 
@@ -10,6 +11,12 @@ use yii\helpers\Url;
 /** @var string $reportIssueUrl */
 
 PhoneDirectoryAsset::register($this);
+if (!empty($isAdmin)) {
+    UserSelectAsset::register($this);
+}
+
+$userHasDepartment = Yii::$app->user->identity
+    && trim((string) (Yii::$app->user->identity->department ?? '')) !== '';
 
 $this->title = 'Телефонный справочник';
 $this->params['breadcrumbs'] = [];
@@ -63,6 +70,13 @@ if (!empty($lastUpdated)) {
         </div>
 
         <div class="users-command-bar__tools">
+            <?php if ($isAdmin): ?>
+                <div class="form-check form-switch d-inline-flex align-items-center gap-2 mb-0 me-2 text-nowrap">
+                    <input class="form-check-input mt-0" type="checkbox" role="switch"
+                           id="phoneDirectoryShowUnpublished" data-pd-include-unpublished="1">
+                    <label class="form-check-label small" for="phoneDirectoryShowUnpublished">Показать скрытые</label>
+                </div>
+            <?php endif; ?>
             <?= Html::a(
                 '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i><span>Сообщить об ошибке</span>',
                 $reportIssueUrl,
@@ -77,16 +91,33 @@ if (!empty($lastUpdated)) {
                         title="Добавить запись">
                     <i class="fas fa-plus" aria-hidden="true"></i><span>Добавить</span>
                 </button>
-                <button type="button" class="btn btn-outline-secondary users-tool-btn" id="phoneDirectorySyncBtn"
-                        title="Синхронизировать из пользователей">
-                    <i class="fas fa-users" aria-hidden="true"></i><span>Из users</span>
-                </button>
             <?php endif; ?>
             <button type="button" class="btn btn-outline-secondary users-tool-btn"
                     onclick="if (window.refreshPhoneDirectoryGrid) { window.refreshPhoneDirectoryGrid(); }"
                     title="Обновить таблицу">
                 <i class="fas fa-arrows-rotate" aria-hidden="true"></i><span>Обновить</span>
             </button>
+            <?php if ($isAdmin): ?>
+                <div class="dropdown">
+                    <button type="button"
+                            class="btn btn-outline-secondary users-tool-btn"
+                            id="phoneDirectoryMoreActionsBtn"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-label="Дополнительные действия"
+                            title="Дополнительные действия">
+                        <i class="fas fa-ellipsis" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="phoneDirectoryMoreActionsBtn">
+                        <li>
+                            <button type="button" class="dropdown-item" id="phoneDirectorySyncBtn"
+                                    title="Синхронизировать из пользователей">
+                                <i class="fas fa-users fa-fw me-2" aria-hidden="true"></i>Синхронизировать из пользователей
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 
@@ -98,7 +129,8 @@ if (!empty($lastUpdated)) {
              data-update-modal-url-template="<?= Html::encode(Url::to(['phone-directory/update-modal', 'id' => '__ID__'])) ?>"
              data-delete-url="<?= Html::encode(Url::to(['phone-directory/delete'])) ?>"
              data-sync-url="<?= Html::encode(Url::to(['phone-directory/sync-from-users'])) ?>"
-             data-is-admin="<?= $isAdmin ? '1' : '0' ?>">
+             data-is-admin="<?= $isAdmin ? '1' : '0' ?>"
+             data-user-has-department="<?= $userHasDepartment ? '1' : '0' ?>">
             <div class="users-grid-loading__inner">
                 <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
                 <p>Загрузка таблицы…</p>

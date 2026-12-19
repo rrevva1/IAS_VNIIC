@@ -54,8 +54,7 @@ $roleFilter = Yii::$app->request->get('role_id', '');
 
         <div class="users-command-bar__tools">
             <button type="button" class="btn btn-primary users-tool-btn" data-user-create-open="1"
-                    title="Добавить пользователя"
-                    onclick="if (window.openCreateUserModal) { window.openCreateUserModal(); } return false;">
+                    title="Добавить пользователя">
                 <i class="fas fa-plus" aria-hidden="true"></i><span>Добавить</span>
             </button>
             <button type="button" class="btn btn-outline-secondary users-tool-btn"
@@ -119,14 +118,6 @@ document.addEventListener('DOMContentLoaded', function() {
         document.querySelectorAll('.modal-backdrop').forEach(function(el) { el.remove(); });
         document.body.classList.remove('modal-open');
     }
-    document.querySelectorAll('[data-user-create-open]').forEach(function(btn) {
-        btn.addEventListener('click', function(e) {
-            e.preventDefault();
-            if (typeof window.openCreateUserModal === 'function') {
-                window.openCreateUserModal();
-            }
-        });
-    });
 });
 JS
 , \yii\web\View::POS_END);

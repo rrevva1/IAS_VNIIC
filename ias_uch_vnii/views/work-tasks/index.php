@@ -119,25 +119,29 @@ $this->registerJs(
         <div class="arm-command-bar__tools">
             <?php if ($isClosedTab): ?>
             <select name="sort" class="form-select form-select-sm work-tasks-sort-select"
-                    aria-label="Сортировка закрытых задач">
+                    aria-label="Сортировка закрытых задач"
+                    onchange="this.form.submit()">
                 <?php foreach (WorkTaskSearch::sortLabels() as $sortKey => $sortLabel): ?>
                 <option value="<?= Html::encode($sortKey) ?>"<?= $currentSort === $sortKey ? ' selected' : '' ?>>
                     <?= Html::encode($sortLabel) ?>
                 </option>
                 <?php endforeach; ?>
             </select>
-            <label class="visually-hidden" for="closedFromDate">Период закрытия от</label>
+            <label class="form-label mb-0 small text-muted text-nowrap" for="closedFromDate">С</label>
             <input type="date" id="closedFromDate" name="closed_from"
                    class="form-control form-control-sm work-tasks-period-date"
+                   aria-label="Период закрытия с"
                    value="<?= Html::encode($closedFrom) ?>">
-            <label class="visually-hidden" for="closedToDate">Период закрытия до</label>
+            <label class="form-label mb-0 small text-muted text-nowrap" for="closedToDate">По</label>
             <input type="date" id="closedToDate" name="closed_to"
                    class="form-control form-control-sm work-tasks-period-date"
+                   aria-label="Период закрытия по"
                    value="<?= Html::encode($closedTo) ?>">
             <?php endif; ?>
             <?php if (!empty($canCreateTask) && $executors): ?>
             <select name="executor_id" class="form-select form-select-sm work-tasks-executor-select"
-                    aria-label="Исполнитель">
+                    aria-label="Исполнитель"
+                    onchange="this.form.submit()">
                 <option value="">Все исполнители</option>
                 <?php foreach ($executors as $eid => $ename): ?>
                 <option value="<?= (int) $eid ?>"<?= $searchModel->executor_id !== null && (int) $searchModel->executor_id === (int) $eid ? ' selected' : '' ?>>

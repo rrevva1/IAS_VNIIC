@@ -24,6 +24,30 @@
         return div.innerHTML;
     }
 
+    function notify(type, message) {
+        if (!message) {
+            return;
+        }
+        if (typeof window.IASNotify === 'function') {
+            window.IASNotify(String(message), type === 'success' ? 'success' : 'danger');
+            return;
+        }
+        if (typeof window.deliveryShowToast === 'function') {
+            window.deliveryShowToast(type, message);
+        }
+    }
+
+    function confirmAction(options) {
+        if (typeof window.IASConfirm === 'function') {
+            return window.IASConfirm(options);
+        }
+        var text = (options && (options.message || options.title)) || 'Подтвердить действие?';
+        if (options && options.details) {
+            text += '\n\n' + options.details;
+        }
+        return Promise.resolve(window.confirm(text));
+    }
+
     function renderList(listEl, items, deliveryId, canEdit) {
         if (!listEl) {
             return;
@@ -42,13 +66,16 @@
                 ? apiUrl('preview-attachment', deliveryId) + '&attachmentId=' + encodeURIComponent(id)
                 : apiUrl('download-attachment', deliveryId) + '&attachmentId=' + encodeURIComponent(id);
             var target = item.is_preview ? ' target="_blank" rel="noopener"' : '';
+            var deleteLabel = name ? ('Удалить файл ' + name) : 'Удалить файл';
             html += '<li class="delivery-attachments-list__item" data-attachment-id="' + id + '">'
                 + '<i class="fas ' + icon + '" aria-hidden="true"></i> '
                 + '<a href="' + href + '" class="delivery-attachments-list__link"' + target + '>' + name + '</a> '
                 + '<span class="text-muted small">' + size + '</span>';
             if (canEdit) {
                 html += ' <button type="button" class="btn btn-link btn-sm text-danger p-0 delivery-attachments-list__delete"'
-                    + ' data-delivery-attachment-delete="' + id + '" title="Удалить файл">'
+                    + ' data-delivery-attachment-delete="' + id + '"'
+                    + ' data-delivery-attachment-name="' + name + '"'
+                    + ' title="Удалить файл" aria-label="' + deleteLabel + '">'
                     + '<i class="fas fa-trash" aria-hidden="true"></i></button>';
             }
             html += '</li>';
@@ -85,9 +112,21 @@
         var input = document.getElementById('deliveryAttachmentInput');
         var uploadBtn = document.getElementById('deliveryAttachmentUploadBtn');
 
+        if (listEl) {
+            listEl.querySelectorAll('[data-delivery-attachment-delete]').forEach(function(btn) {
+                if (!btn.getAttribute('aria-label')) {
+                    var itemEl = btn.closest('.delivery-attachments-list__item');
+                    var linkEl = itemEl ? itemEl.querySelector('.delivery-attachments-list__link') : null;
+                    var fileName = linkEl ? linkEl.textContent.trim() : '';
+                    btn.setAttribute('aria-label', fileName ? ('Удалить файл ' + fileName) : 'Удалить файл');
+                }
+            });
+        }
+
         if (uploadBtn && input && canEditAttachments) {
             uploadBtn.onclick = function() {
                 if (!input.files || input.files.length === 0) {
+                    notify('error', 'Выберите файлы для загрузки.');
                     return;
                 }
                 var data = new FormData();
@@ -101,9 +140,10 @@
                             renderList(listEl, res.attachments, deliveryId, true);
                             input.value = '';
                         }
-                        if (typeof window.deliveryShowToast === 'function') {
-                            window.deliveryShowToast(res && res.success ? 'success' : 'error', (res && res.message) || '');
-                        }
+                        notify(res && res.success ? 'success' : 'error', (res && res.message) || '');
+                    })
+                    .catch(function() {
+                        notify('error', 'Ошибка сети при загрузке документа.');
                     })
                     .finally(function() {
                         uploadBtn.disabled = false;
@@ -118,18 +158,39 @@
                     return;
                 }
                 var attachmentId = btn.getAttribute('data-delivery-attachment-delete');
-                if (!attachmentId || !confirm('Удалить файл?')) {
+                if (!attachmentId) {
                     return;
                 }
-                var data = new FormData();
-                data.append('attachment_id', attachmentId);
-                postFormData(apiUrl('delete-attachment', deliveryId), data).then(function(res) {
-                    if (res && res.success && res.attachments) {
-                        renderList(listEl, res.attachments, deliveryId, true);
+                var itemEl = btn.closest('.delivery-attachments-list__item');
+                var linkEl = itemEl ? itemEl.querySelector('.delivery-attachments-list__link') : null;
+                var fileName = (btn.getAttribute('data-delivery-attachment-name') || (linkEl ? linkEl.textContent.trim() : '')).trim();
+                confirmAction({
+                    title: 'Удалить документ?',
+                    message: fileName ? ('Удалить файл «' + fileName + '» из поставки?') : 'Удалить выбранный документ из поставки?',
+                    details: 'Файл будет удалён без возможности восстановления.',
+                    confirmText: 'Удалить',
+                    cancelText: 'Отмена',
+                    variant: 'danger',
+                }).then(function(confirmed) {
+                    if (!confirmed) {
+                        return;
                     }
-                    if (typeof window.deliveryShowToast === 'function') {
-                        window.deliveryShowToast(res && res.success ? 'success' : 'error', (res && res.message) || '');
-                    }
+                    btn.disabled = true;
+                    var data = new FormData();
+                    data.append('attachment_id', attachmentId);
+                    postFormData(apiUrl('delete-attachment', deliveryId), data)
+                        .then(function(res) {
+                            if (res && res.success && res.attachments) {
+                                renderList(listEl, res.attachments, deliveryId, true);
+                            } else {
+                                btn.disabled = false;
+                            }
+                            notify(res && res.success ? 'success' : 'error', (res && res.message) || '');
+                        })
+                        .catch(function() {
+                            btn.disabled = false;
+                            notify('error', 'Ошибка сети при удалении документа.');
+                        });
                 });
             };
         }

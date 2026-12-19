@@ -47,10 +47,15 @@ class ReferencesController extends Controller
                 'class' => VerbFilter::class,
                 'actions' => [
                     'task-status-archive' => ['POST'],
+                    'task-status-restore' => ['POST'],
                     'location-archive' => ['POST'],
+                    'location-restore' => ['POST'],
                     'equipment-status-archive' => ['POST'],
+                    'equipment-status-restore' => ['POST'],
                     'parts-archive' => ['POST'],
+                    'parts-restore' => ['POST'],
                     'chars-archive' => ['POST'],
+                    'chars-restore' => ['POST'],
                 ],
             ],
         ];
@@ -58,7 +63,7 @@ class ReferencesController extends Controller
 
     public function actionIndex()
     {
-        return $this->render('index');
+        return $this->redirect(['references/locations']);
     }
 
     /** Статусы заявок */
@@ -127,12 +132,22 @@ class ReferencesController extends Controller
     public function actionTaskStatusArchive($id)
     {
         $model = $this->findTaskStatus($id);
+        if ($this->isRestoreRequest()) {
+            return $this->restoreReference($model, ['task-status'], 'Статус заявки восстановлен из архива.');
+        }
         $count = (int) Tasks::find()->where(['status_id' => $id])->count();
         $message = $count > 0
             ? 'Статус архивирован (на него ссылаются заявки).'
             : 'Статус архивирован.';
 
         return $this->archiveReference($model, ['task-status'], $message);
+    }
+
+    public function actionTaskStatusRestore($id)
+    {
+        $model = $this->findTaskStatus($id);
+
+        return $this->restoreReference($model, ['task-status'], 'Статус заявки восстановлен из архива.');
     }
 
     /** Локации */
@@ -190,12 +205,22 @@ class ReferencesController extends Controller
     public function actionLocationArchive($id)
     {
         $model = $this->findLocation($id);
+        if ($this->isRestoreRequest()) {
+            return $this->restoreReference($model, ['locations'], 'Локация восстановлена из архива.');
+        }
         $count = (int) Equipment::find()->where(['location_id' => $id])->count();
         $message = $count > 0
             ? 'Локация архивирована (на неё ссылаются активы).'
             : 'Локация архивирована.';
 
         return $this->archiveReference($model, ['locations'], $message);
+    }
+
+    public function actionLocationRestore($id)
+    {
+        $model = $this->findLocation($id);
+
+        return $this->restoreReference($model, ['locations'], 'Локация восстановлена из архива.');
     }
 
     /** Статусы оборудования */
@@ -264,12 +289,22 @@ class ReferencesController extends Controller
     public function actionEquipmentStatusArchive($id)
     {
         $model = $this->findEquipmentStatus($id);
+        if ($this->isRestoreRequest()) {
+            return $this->restoreReference($model, ['equipment-status'], 'Статус оборудования восстановлен из архива.');
+        }
         $count = (int) Equipment::find()->where(['status_id' => $id])->count();
         $message = $count > 0
             ? 'Статус архивирован (на него ссылаются активы).'
             : 'Статус архивирован.';
 
         return $this->archiveReference($model, ['equipment-status'], $message);
+    }
+
+    public function actionEquipmentStatusRestore($id)
+    {
+        $model = $this->findEquipmentStatus($id);
+
+        return $this->restoreReference($model, ['equipment-status'], 'Статус оборудования восстановлен из архива.');
     }
 
     /** Типы частей (комплектующие) — spr_parts */
@@ -326,12 +361,22 @@ class ReferencesController extends Controller
     public function actionPartsArchive($id)
     {
         $model = $this->findPart($id);
+        if ($this->isRestoreRequest()) {
+            return $this->restoreReference($model, ['parts'], 'Тип части восстановлен из архива.');
+        }
         $count = (int) PartCharValues::find()->where(['part_id' => $id])->count();
         $message = $count > 0
             ? 'Тип части архивирован (используется в характеристиках оборудования).'
             : 'Тип части архивирован.';
 
         return $this->archiveReference($model, ['parts'], $message);
+    }
+
+    public function actionPartsRestore($id)
+    {
+        $model = $this->findPart($id);
+
+        return $this->restoreReference($model, ['parts'], 'Тип части восстановлен из архива.');
     }
 
     /** Характеристики — spr_chars */
@@ -389,12 +434,22 @@ class ReferencesController extends Controller
     public function actionCharsArchive($id)
     {
         $model = $this->findChar($id);
+        if ($this->isRestoreRequest()) {
+            return $this->restoreReference($model, ['chars'], 'Характеристика восстановлена из архива.');
+        }
         $count = (int) PartCharValues::find()->where(['char_id' => $id])->count();
         $message = $count > 0
             ? 'Характеристика архивирована (используется в характеристиках оборудования).'
             : 'Характеристика архивирована.';
 
         return $this->archiveReference($model, ['chars'], $message);
+    }
+
+    public function actionCharsRestore($id)
+    {
+        $model = $this->findChar($id);
+
+        return $this->restoreReference($model, ['chars'], 'Характеристика восстановлена из архива.');
     }
 
     /**
@@ -433,12 +488,40 @@ class ReferencesController extends Controller
         ]);
     }
 
+    protected function isRestoreRequest(): bool
+    {
+        $val = Yii::$app->request->post('restore', Yii::$app->request->get('restore', ''));
+
+        return in_array((string) $val, ['1', 'true', 'yes'], true);
+    }
+
     /**
      * @param array<int|string, string> $redirectRoute
+     * @return array|Response
      */
-    protected function archiveReference(ActiveRecord $model, array $redirectRoute, string $message): Response
+    protected function archiveReference(ActiveRecord $model, array $redirectRoute, string $message)
     {
         $model->is_archived = true;
+        $model->save(false);
+
+        if (Yii::$app->request->isAjax) {
+            Yii::$app->response->format = Response::FORMAT_JSON;
+
+            return ['success' => true, 'message' => $message];
+        }
+
+        Yii::$app->session->setFlash('success', $message);
+
+        return $this->redirect($redirectRoute);
+    }
+
+    /**
+     * @param array<int|string, string> $redirectRoute
+     * @return array|Response
+     */
+    protected function restoreReference(ActiveRecord $model, array $redirectRoute, string $message)
+    {
+        $model->is_archived = false;
         $model->save(false);
 
         if (Yii::$app->request->isAjax) {

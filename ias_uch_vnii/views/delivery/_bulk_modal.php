@@ -1,6 +1,6 @@
 <?php
 ?>
-<div class="modal fade delivery-bulk-modal" id="deliveryBulkModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade delivery-bulk-modal" id="deliveryBulkModal" tabindex="-1" aria-labelledby="deliveryBulkModalTitle" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered arm-view-modal__dialog">
         <div class="modal-content arm-view-modal">
             <div class="modal-header arm-view-modal__header">
@@ -9,6 +9,7 @@
             </div>
             <div class="modal-body arm-view-modal__body">
                 <p class="text-muted small mb-2" id="deliveryBulkModalHint"></p>
+                <label for="deliveryBulkText" class="form-label">Список номеров (по одному в строке)</label>
                 <textarea class="form-control" id="deliveryBulkText" rows="12" placeholder="По одному значению на строку"></textarea>
             </div>
             <div class="modal-footer">

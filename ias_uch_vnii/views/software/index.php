@@ -12,10 +12,23 @@ use yii\helpers\Url;
 SoftwareGridAsset::register($this);
 
 $defaultExpiringDays = License::EXPIRING_WARNING_DAYS;
-$expiringDays = (string) Yii::$app->request->get('expiring_days', '');
-$gridDataUrl = Url::to(array_merge(['software/get-grid-data'], array_filter([
-    'expiring_days' => $expiringDays !== '' ? $expiringDays : null,
-])));
+$expiringDays = trim((string) Yii::$app->request->get('expiring_days', ''));
+$statusFilter = strtolower(trim((string) Yii::$app->request->get('status_filter', '')));
+if ($statusFilter === '' && $expiringDays !== '') {
+    $statusFilter = 'expiring';
+}
+if (!in_array($statusFilter, ['all', 'expired', 'expiring', 'perpetual'], true)) {
+    $statusFilter = 'all';
+}
+
+$gridQueryParams = [];
+if ($statusFilter !== 'all') {
+    $gridQueryParams['status_filter'] = $statusFilter;
+}
+if ($statusFilter === 'expiring') {
+    $gridQueryParams['expiring_days'] = $expiringDays !== '' ? $expiringDays : (string) $defaultExpiringDays;
+}
+$gridDataUrl = Url::to(array_merge(['software/get-grid-data'], $gridQueryParams));
 
 $this->registerJs(
     'window.softwareExpiringDaysDefault = ' . (int) $defaultExpiringDays . ';',
@@ -53,14 +66,28 @@ $this->params['breadcrumbs'] = [];
             <span class="software-command-bar__filters-label">Срок:</span>
             <div class="btn-group btn-group-sm software-command-bar__presets" role="group" aria-label="Фильтр по сроку действия">
                 <button type="button"
-                        class="btn btn-outline-secondary software-filter-preset<?= $expiringDays === '' ? ' active' : '' ?>"
+                        class="btn btn-outline-secondary software-filter-preset<?= $statusFilter === 'all' ? ' active' : '' ?>"
+                        data-status-filter="all"
                         data-expiring-days="">
                     Все
                 </button>
                 <button type="button"
-                        class="btn btn-outline-secondary software-filter-preset<?= $expiringDays !== '' ? ' active' : '' ?>"
+                        class="btn btn-outline-secondary software-filter-preset<?= $statusFilter === 'expired' ? ' active' : '' ?>"
+                        data-status-filter="expired"
+                        data-expiring-days="">
+                    Истекшие
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary software-filter-preset<?= $statusFilter === 'expiring' ? ' active' : '' ?>"
+                        data-status-filter="expiring"
                         data-expiring-days="<?= (int) $defaultExpiringDays ?>">
                     Истекают
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary software-filter-preset<?= $statusFilter === 'perpetual' ? ' active' : '' ?>"
+                        data-status-filter="perpetual"
+                        data-expiring-days="">
+                    Бессрочные
                 </button>
             </div>
             <div class="software-command-bar__expiring">
@@ -74,7 +101,7 @@ $this->params['breadcrumbs'] = [];
                        min="1"
                        max="3650"
                        inputmode="numeric"
-                       <?= $expiringDays === '' ? 'disabled' : '' ?>>
+                       <?= $statusFilter !== 'expiring' ? 'disabled' : '' ?>>
                 <span class="software-command-bar__expiring-text">дн.</span>
             </div>
         </div>
@@ -92,6 +119,26 @@ $this->params['breadcrumbs'] = [];
                 'data-grid-id' => 'agGridSoftwareContainer',
                 'title' => 'Перезагрузить данные',
             ]) ?>
+            <div class="dropdown">
+                <button type="button"
+                        class="btn btn-outline-secondary arm-tool-btn"
+                        id="softwareMoreActionsBtn"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Дополнительные действия"
+                        title="Дополнительные действия">
+                    <i class="fas fa-ellipsis" aria-hidden="true"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="softwareMoreActionsBtn">
+                    <li>
+                        <?= Html::a(
+                            '<i class="fas fa-layer-group fa-fw me-2" aria-hidden="true"></i>Справочник ПО',
+                            ['software/create'],
+                            ['class' => 'dropdown-item', 'encode' => false]
+                        ) ?>
+                    </li>
+                </ul>
+            </div>
         </div>
     </div>
 

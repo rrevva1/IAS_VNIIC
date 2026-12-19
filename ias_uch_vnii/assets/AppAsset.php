@@ -29,6 +29,8 @@ class AppAsset extends AssetBundle
     public $js = [
         'js/common/escape.js',
         'js/common/ui-prefs.js',
+        'js/common/ias-drawer.js',
+        'js/common/ias-command-palette.js',
     ];
     public $depends = [
         'yii\web\YiiAsset',

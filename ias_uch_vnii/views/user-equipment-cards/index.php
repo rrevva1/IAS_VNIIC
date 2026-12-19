@@ -75,14 +75,16 @@ $this->params['breadcrumbs'] = [];
 </div>
 
 <?= $this->render('_user_equipment_modal') ?>
-<?= $this->render('/arm/_view_modal') ?>
 
 <?php
 $this->registerJs(
     'window.userEquipmentCardsDataUrl = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/get-grid-data'])) . ';'
     . 'window.userEquipmentCardsUserEquipmentUrl = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/user-equipment', 'userId' => '__ID__'])) . ';'
+    . 'window.userEquipmentCardsDownloadUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/download', 'userId' => '__ID__'])) . ';'
     . 'window.userEquipmentCardsMarkSignedUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['user-equipment-cards/mark-signed', 'id' => '__ID__'])) . ';'
     . 'window.agGridArmViewModalUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['arm/view-modal', 'id' => '__ID__'])) . ';'
+    . 'window.uecArmRegistryUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['/arm/index', 'equipment' => '__ID__'])) . ';'
+    . 'window.uecArmEditUrlTemplate = ' . \yii\helpers\Json::htmlEncode(Url::to(['/arm/index', 'edit' => '__ID__'])) . ';'
     . 'window.userEquipmentCardsTab = ' . \yii\helpers\Json::htmlEncode((string) $tab) . ';'
     . 'window.userEquipmentCardsSearch = ' . \yii\helpers\Json::htmlEncode((string) $q) . ';'
     . 'window.userEquipmentCardsDefaultLimit = 20;'

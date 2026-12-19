@@ -130,7 +130,7 @@ $this->registerJs("
     </div>
 </div>
 
-<div class="modal fade tasks-modal tasks-create-modal" id="createTaskModal" tabindex="-1" aria-labelledby="createTaskModalLabel">
+<div class="modal fade tasks-modal tasks-create-modal" id="createTaskModal" tabindex="-1" aria-labelledby="createTaskModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable tasks-create-modal__dialog">
         <div class="modal-content">
             <div class="modal-header tasks-create-modal__header">
@@ -153,7 +153,7 @@ $this->registerJs("
 
 <?= $this->render('_view_image_modal') ?>
 
-<div class="modal fade tasks-modal preview-modal" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel">
+<div class="modal fade tasks-modal preview-modal" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

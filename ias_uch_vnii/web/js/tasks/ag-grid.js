@@ -72,10 +72,11 @@ window.openPreviewModalFromGrid = function(attachmentId, filename, previewUrl) {
         const wrapper = document.createElement('div');
         wrapper.className = 'text-center';
         wrapper.style.padding = '50px';
-        wrapper.style.color = '#fff';
+        wrapper.style.color = 'var(--text-secondary, #475467)';
 
         const icon = document.createElement('i');
-        icon.className = 'glyphicon glyphicon-file';
+        icon.className = 'fas fa-file';
+        icon.setAttribute('aria-hidden', 'true');
         icon.style.fontSize = '48px';
         icon.style.marginBottom = '20px';
         wrapper.appendChild(icon);
@@ -1022,22 +1023,17 @@ function assignExecutor(taskId, executorId) {
         .then(function(response) { return response.json(); })
         .then(function(data) {
             if (data && data.success) {
-                if (typeof window.showNotification === 'function') {
-                    window.showNotification('success', data.message || 'Исполнитель назначен.');
-                }
+                showNotification('success', data.message || 'Исполнитель назначен.');
                 loadGridData();
             } else {
                 const msg = (data && data.message) || 'Не удалось назначить исполнителя.';
-                if (typeof window.showNotification === 'function') {
-                    window.showNotification('error', msg);
-                } else {
-                    alert(msg);
-                }
+                showNotification('error', msg);
                 loadGridData();
             }
         })
         .catch(function(error) {
             console.error('Error:', error);
+            showNotification('error', 'Ошибка соединения с сервером.');
             loadGridData();
         });
 }
@@ -1079,6 +1075,14 @@ function syncTasksDeleteButton() {
         : 'Отметьте заявки чекбоксами';
 }
 
+function confirmTasksAction(options) {
+    if (typeof window.IASConfirm === 'function') {
+        return window.IASConfirm(options);
+    }
+    const text = (options && (options.message || options.title)) || 'Подтвердить действие?';
+    return Promise.resolve(window.confirm(text));
+}
+
 function bulkDeleteSelectedTasks() {
     const rows = getSelectedTaskRows();
     if (rows.length < TASKS_MIN_SELECTED_FOR_DELETE) {
@@ -1086,51 +1090,51 @@ function bulkDeleteSelectedTasks() {
     }
 
     const countLabel = rows.length === 1 ? '1 заявку' : rows.length + ' заявок';
-    if (!confirm('Удалить ' + countLabel + '? Это действие нельзя отменить.')) {
-        return;
-    }
+    confirmTasksAction({
+        title: 'Удаление заявок',
+        message: 'Удалить ' + countLabel + '? Это действие нельзя отменить.',
+        confirmText: 'Удалить',
+        cancelText: 'Отмена',
+        variant: 'danger',
+    }).then(function(confirmed) {
+        if (!confirmed) {
+            return;
+        }
 
-    const btn = document.getElementById('btnTasksBulkDelete');
-    if (btn) {
-        btn.disabled = true;
-    }
+        const btn = document.getElementById('btnTasksBulkDelete');
+        if (btn) {
+            btn.disabled = true;
+        }
 
-    const formData = new FormData();
-    rows.forEach(function(row) {
-        formData.append('ids[]', row.id);
-    });
-    formData.append('_csrf', getCsrfToken());
-
-    const url = window.tasksBulkDeleteUrl || '/index.php?r=tasks/bulk-delete';
-    fetch(url, { method: 'POST', body: formData })
-        .then(function(response) { return response.json(); })
-        .then(function(data) {
-            if (data && data.success) {
-                if (typeof window.showNotification === 'function') {
-                    window.showNotification('success', data.message || 'Заявки удалены.');
-                } else {
-                    alert(data.message || 'Заявки удалены.');
-                }
-                if (gridApi && typeof gridApi.deselectAll === 'function') {
-                    gridApi.deselectAll();
-                }
-                loadGridData();
-            } else {
-                const msg = (data && data.message) || 'Не удалось удалить заявки.';
-                if (typeof window.showNotification === 'function') {
-                    window.showNotification('error', msg);
-                } else {
-                    alert(msg);
-                }
-            }
-        })
-        .catch(function(error) {
-            console.error('Ошибка массового удаления:', error);
-            alert('Ошибка соединения с сервером');
-        })
-        .finally(function() {
-            syncTasksDeleteButton();
+        const formData = new FormData();
+        rows.forEach(function(row) {
+            formData.append('ids[]', row.id);
         });
+        formData.append('_csrf', getCsrfToken());
+
+        const url = window.tasksBulkDeleteUrl || '/index.php?r=tasks/bulk-delete';
+        fetch(url, { method: 'POST', body: formData })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (data && data.success) {
+                    showNotification('success', data.message || 'Заявки удалены.');
+                    if (gridApi && typeof gridApi.deselectAll === 'function') {
+                        gridApi.deselectAll();
+                    }
+                    loadGridData();
+                } else {
+                    const msg = (data && data.message) || 'Не удалось удалить заявки.';
+                    showNotification('error', msg);
+                }
+            })
+            .catch(function(error) {
+                console.error('Ошибка массового удаления:', error);
+                showNotification('error', 'Ошибка соединения с сервером');
+            })
+            .finally(function() {
+                syncTasksDeleteButton();
+            });
+    });
 }
 
 window.bulkDeleteSelectedTasks = bulkDeleteSelectedTasks;
@@ -1150,7 +1154,7 @@ function deselectAllRows() {
 
 function exportToExcel() {
     if (gridApi) {
-        alert('Экспорт в Excel доступен только в AG Grid Enterprise Edition. Используйте экспорт в CSV.');
+        showNotification('info', 'Экспорт в Excel доступен только в AG Grid Enterprise Edition. Используйте экспорт в CSV.');
         exportToCsv();
     }
 }

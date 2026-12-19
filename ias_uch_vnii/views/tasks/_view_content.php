@@ -83,6 +83,26 @@ $taskAttachments = $model->getAllAttachments();
 $isAdmin = !Yii::$app->user->isGuest
     && Yii::$app->user->identity
     && Yii::$app->user->identity->isAdministrator();
+$isSupportStaff = !Yii::$app->user->isGuest
+    && Yii::$app->user->identity
+    && Yii::$app->user->identity->isSupportStaff();
+$linkedWorkTask = ($isSupportStaff && $model->linkedWorkTask) ? $model->linkedWorkTask : null;
+$linkedWorkTaskBadgeHtml = '';
+if ($linkedWorkTask !== null) {
+    $linkedWorkTaskStatus = $linkedWorkTask->status ? trim((string) $linkedWorkTask->status->getDisplayName()) : '';
+    $linkedWorkTaskLabel = 'Связанная задача #' . (int) $linkedWorkTask->id
+        . ($linkedWorkTaskStatus !== '' ? ' (' . $linkedWorkTaskStatus . ')' : '');
+    $linkedWorkTaskBadgeHtml = Html::a(
+        '<i class="fas fa-diagram-project" aria-hidden="true"></i> '
+        . Html::encode($linkedWorkTaskLabel)
+        . ' <i class="fas fa-arrow-right" aria-hidden="true"></i>',
+        ['/work-tasks/index', 'task' => (int) $linkedWorkTask->id],
+        [
+            'class' => 'badge rounded-pill text-bg-primary text-decoration-none d-inline-flex align-items-center gap-1 px-2 py-1 tasks-view-linked-work-task',
+            'title' => 'Открыть связанную задачу в разделе «Задачи»',
+        ]
+    );
+}
 ?>
 
 <div class="tasks-view<?= $isModal ? ' tasks-view--modal' : '' ?>"
@@ -104,6 +124,9 @@ $isAdmin = !Yii::$app->user->isGuest
                 <?php if ($model->status): ?>
                 <span class="tasks-view-modal__meta-item"><?= $statusBadgeHtml ?></span>
                 <?php endif; ?>
+                <?php if ($linkedWorkTaskBadgeHtml !== ''): ?>
+                <span class="tasks-view-modal__meta-item"><?= $linkedWorkTaskBadgeHtml ?></span>
+                <?php endif; ?>
             </p>
         </div>
     </div>
@@ -114,6 +137,7 @@ $isAdmin = !Yii::$app->user->isGuest
             'class' => 'btn btn-primary btn-sm',
             'data-task-edit' => (int) $model->id,
         ]) ?>
+        <?php if ($isAdmin): ?>
         <?= Html::a('<i class="fas fa-trash" aria-hidden="true"></i> Удалить', ['delete', 'id' => $model->id], [
             'class' => 'btn btn-outline-danger btn-sm',
             'data' => [
@@ -121,6 +145,7 @@ $isAdmin = !Yii::$app->user->isGuest
                 'method' => 'post',
             ],
         ]) ?>
+        <?php endif; ?>
         <?= Html::button('Закрыть', [
             'class' => 'btn btn-light btn-sm',
             'type' => 'button',
@@ -209,11 +234,11 @@ $isAdmin = !Yii::$app->user->isGuest
                 <li class="tasks-view-attachments__item">
                     <i class="fas <?= Html::encode($attachment->getFileIcon()) ?>" aria-hidden="true"></i>
                     <?php if ($attachment->isImageOrScan()): ?>
-                        <?= Html::a(
+                        <?= Html::button(
                             Html::encode($attachment->original_name),
-                            'javascript:void(0)',
                             [
-                                'class' => 'tasks-view-attachments__link preview-link',
+                                'type' => 'button',
+                                'class' => 'btn btn-link p-0 align-baseline text-start tasks-view-attachments__link preview-link',
                                 'title' => 'Предпросмотр',
                                 'data-ag-attachment-id' => (int) $attachment->id,
                                 'data-ag-filename' => $attachment->original_name,
@@ -246,6 +271,9 @@ $isAdmin = !Yii::$app->user->isGuest
                     <?php if ($model->status): ?>
                         · <?= $statusBadgeHtml ?>
                     <?php endif; ?>
+                    <?php if ($linkedWorkTaskBadgeHtml !== ''): ?>
+                        · <?= $linkedWorkTaskBadgeHtml ?>
+                    <?php endif; ?>
                 </p>
             </div>
         </header>
@@ -257,6 +285,7 @@ $isAdmin = !Yii::$app->user->isGuest
             'class' => 'btn btn-primary tasks-tool-btn',
             'data-task-edit' => (int) $model->id,
         ]) ?>
+        <?php if ($isAdmin): ?>
         <?= Html::a('<i class="fas fa-trash" aria-hidden="true"></i> Удалить', ['delete', 'id' => $model->id], [
             'class' => 'btn btn-danger tasks-tool-btn',
             'data' => [
@@ -264,6 +293,7 @@ $isAdmin = !Yii::$app->user->isGuest
                 'method' => 'post',
             ],
         ]) ?>
+        <?php endif; ?>
         <?= Html::a('<i class="fas fa-list" aria-hidden="true"></i> К списку', ['index'], [
             'class' => 'btn btn-outline-secondary tasks-tool-btn',
         ]) ?>

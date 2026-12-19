@@ -1,6 +1,7 @@
 <?php
 
 use app\models\entities\PhoneDirectory;
+use app\models\entities\Users;
 use yii\helpers\Html;
 use yii\helpers\Url;
 use yii\widgets\ActiveForm;
@@ -12,6 +13,15 @@ use yii\widgets\ActiveForm;
 $action = $isUpdate
     ? Url::to(['phone-directory/update-modal', 'id' => $model->id])
     : Url::to(['phone-directory/create-modal']);
+
+$userItems = [];
+foreach (Users::find()->where(['is_deleted' => false])->orderBy(['full_name' => SORT_ASC])->all() as $u) {
+    $label = trim((string) ($u->full_name ?: ($u->username ?: ('Пользователь #' . $u->id))));
+    if (!empty($u->department)) {
+        $label .= ' — ' . trim((string) $u->department);
+    }
+    $userItems[(int) $u->id] = $label;
+}
 ?>
 
 <div class="phone-directory-form-wrap">
@@ -48,10 +58,10 @@ $action = $isUpdate
         <div class="col-md-6">
             <?= $form->field($model, 'department')->textInput(['class' => 'form-control', 'maxlength' => true]) ?>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
             <?= $form->field($model, 'room')->textInput(['class' => 'form-control', 'maxlength' => true]) ?>
         </div>
-        <div class="col-md-4">
+        <div class="col-md-6">
             <label class="form-label" for="pd-internal-phone"><?= $model->getAttributeLabel('internal_phone') ?></label>
             <?= $this->render('//partials/_internal_phone_field', [
                 'form' => $form,
@@ -64,29 +74,34 @@ $action = $isUpdate
                 'showHint' => true,
             ]) ?>
         </div>
-        <div class="col-md-4">
-            <?= $form->field($model, 'external_phone')->textInput([
-                'class' => 'form-control',
-                'maxlength' => true,
-                'type' => 'tel',
-                'placeholder' => 'Городской (формат уточняется)',
-            ])->hint('Городские номера пока вводятся свободно; диапазон будет согласован отдельно.') ?>
-        </div>
-        <div class="col-md-6">
-            <?= $form->field($model, 'user_id')->textInput([
-                'class' => 'form-control',
-                'type' => 'number',
-                'min' => 1,
-                'placeholder' => 'Необязательно',
-            ])->hint('Оставьте пустым, если у сотрудника ещё нет учётной записи в системе.') ?>
-        </div>
-        <div class="col-md-6">
-            <?= $form->field($model, 'sort_order')->textInput([
-                'class' => 'form-control',
-                'type' => 'number',
-            ]) ?>
-        </div>
     </div>
+
+    <details class="mt-3" data-pd-advanced-details>
+        <summary class="fw-semibold text-muted" style="cursor: pointer;">Дополнительно</summary>
+        <div class="row g-3 mt-1">
+            <div class="col-12">
+                <?= $form->field($model, 'user_id')->dropDownList($userItems, [
+                    'prompt' => 'Не привязан',
+                    'class' => 'form-select js-user-select-search',
+                    'data-placeholder' => 'Выберите пользователя…',
+                ])->hint('Оставьте пустым, если у сотрудника ещё нет учётной записи в системе.') ?>
+            </div>
+            <div class="col-md-6">
+                <?= $form->field($model, 'external_phone')->textInput([
+                    'class' => 'form-control',
+                    'maxlength' => true,
+                    'type' => 'tel',
+                    'placeholder' => 'Городской (формат уточняется)',
+                ])->hint('Городские номера пока вводятся свободно; диапазон будет согласован отдельно.') ?>
+            </div>
+            <div class="col-md-6">
+                <?= $form->field($model, 'sort_order')->textInput([
+                    'class' => 'form-control',
+                    'type' => 'number',
+                ]) ?>
+            </div>
+        </div>
+    </details>
 
     <div class="d-flex justify-content-end gap-2 mt-4">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>

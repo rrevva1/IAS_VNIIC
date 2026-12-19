@@ -48,15 +48,16 @@
     }
 
     function showToast(type, message) {
-        if (typeof window.showNotification === 'function') {
-            window.showNotification(type, message);
+        if (!message) {
             return;
         }
         if (typeof window.IASNotify === 'function') {
             window.IASNotify(message, type === 'error' ? 'danger' : type);
             return;
         }
-        alert(message);
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(type, message);
+        }
     }
 
     function displayFormErrors(errors) {
@@ -291,6 +292,10 @@
     }
 
     function bindDocumentClicks() {
+        if (window.__iasUsersCreateClicksBound) {
+            return;
+        }
+        window.__iasUsersCreateClicksBound = true;
         document.addEventListener('click', function(e) {
             if (e.target.closest('[data-user-create-open]')) {
                 e.preventDefault();
@@ -306,6 +311,10 @@
     }
 
     function init() {
+        if (window.__iasUsersCreateInitialized) {
+            return;
+        }
+        window.__iasUsersCreateInitialized = true;
         moveUsersModalsToBody();
         bindModalEvents();
         bindDocumentClicks();
@@ -313,6 +322,7 @@
 
         var params = new URLSearchParams(window.location.search);
         var editParam = params.get('edit');
+        var iasAction = params.get('ias_action');
         if (editParam) {
             window.openEditUserModal(editParam);
             params.delete('edit');
@@ -320,6 +330,14 @@
             var next = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
             if (window.history && window.history.replaceState) {
                 window.history.replaceState({}, '', next);
+            }
+        } else if (iasAction === 'create') {
+            window.openCreateUserModal();
+            params.delete('ias_action');
+            var qsCreate = params.toString();
+            var nextCreate = window.location.pathname + (qsCreate ? '?' + qsCreate : '') + window.location.hash;
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState({}, '', nextCreate);
             }
         }
     }

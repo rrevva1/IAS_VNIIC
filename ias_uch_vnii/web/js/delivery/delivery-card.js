@@ -448,11 +448,47 @@
                 });
             });
             if (meta.isDraft) {
-                row.addEventListener('dblclick', function() {
+                var parseLineData = function() {
                     try {
-                        openLineModal(JSON.parse(row.getAttribute('data-line')));
-                    } catch (err) { /* ignore */ }
+                        return JSON.parse(row.getAttribute('data-line'));
+                    } catch (err) {
+                        return null;
+                    }
+                };
+                row.addEventListener('dblclick', function(e) {
+                    if (e.target.closest('[data-delivery-line-edit], [data-delivery-line-delete]')) {
+                        return;
+                    }
+                    var data = parseLineData();
+                    if (data) {
+                        openLineModal(data);
+                    }
                 });
+                var editBtn = row.querySelector('[data-delivery-line-edit]');
+                if (editBtn) {
+                    editBtn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var data = parseLineData();
+                        if (data) {
+                            openLineModal(data);
+                        }
+                    });
+                }
+                var deleteBtn = row.querySelector('[data-delivery-line-delete]');
+                if (deleteBtn) {
+                    deleteBtn.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        var data = parseLineData();
+                        var lineId = (data && data.id) || parseInt(deleteBtn.getAttribute('data-delivery-line-delete'), 10);
+                        if (!lineId) {
+                            return;
+                        }
+                        var label = data ? (data.name || data.equipment_type || '') : '';
+                        confirmAndDeleteLine(lineId, label, false);
+                    });
+                }
             }
         });
 
@@ -690,6 +726,42 @@
         bootstrap.Modal.getOrCreateInstance(modalEl).show();
     }
 
+    function confirmAndDeleteLine(lineId, lineLabel, closeLineModal) {
+        if (!lineId) {
+            return;
+        }
+        var label = String(lineLabel || '').trim();
+        confirmAction({
+            title: 'Удалить строку поставки?',
+            message: label ? ('Удалить позицию «' + label + '» из поставки?') : 'Удалить выбранную строку поставки?',
+            details: 'Связанные единицы черновика будут удалены.',
+            confirmText: 'Удалить',
+            cancelText: 'Отмена',
+            variant: 'danger',
+        }).then(function(confirmed) {
+            if (!confirmed) {
+                return;
+            }
+            postJson(apiUrl('delete-line', currentDeliveryId), { line_id: lineId })
+                .then(function(res) {
+                    showToast(res && res.success ? 'success' : 'error', (res && res.message) || 'Не удалось удалить строку.');
+                    if (res && res.success) {
+                        if (closeLineModal) {
+                            var modalInst = bootstrap.Modal.getInstance(document.getElementById('deliveryLineModal'));
+                            if (modalInst) {
+                                modalInst.hide();
+                            }
+                        }
+                        reloadCard();
+                    }
+                })
+                .catch(function(err) {
+                    console.error('Удаление строки поставки: ошибка', err);
+                    showToast('error', 'Ошибка сети при удалении строки.');
+                });
+        });
+    }
+
     function initLineModal() {
         var saveBtn = document.getElementById('deliveryLineSaveBtn');
         var form = document.getElementById('deliveryLineForm');
@@ -716,30 +788,7 @@
                     return;
                 }
                 var lineName = (document.getElementById('deliveryLineName') || {}).value || '';
-                confirmAction({
-                    title: 'Удалить строку поставки?',
-                    message: lineName ? ('Удалить позицию «' + lineName.trim() + '» из поставки?') : 'Удалить выбранную строку поставки?',
-                    details: 'Связанные единицы черновика будут удалены.',
-                    confirmText: 'Удалить',
-                    cancelText: 'Отмена',
-                    variant: 'danger',
-                }).then(function(confirmed) {
-                    if (!confirmed) {
-                        return;
-                    }
-                    postJson(apiUrl('delete-line', currentDeliveryId), { line_id: lineId })
-                        .then(function(res) {
-                            showToast(res && res.success ? 'success' : 'error', (res && res.message) || 'Не удалось удалить строку.');
-                            if (res && res.success) {
-                                bootstrap.Modal.getInstance(document.getElementById('deliveryLineModal')).hide();
-                                reloadCard();
-                            }
-                        })
-                        .catch(function(err) {
-                            console.error('Удаление строки поставки: ошибка', err);
-                            showToast('error', 'Ошибка сети при удалении строки.');
-                        });
-                });
+                confirmAndDeleteLine(lineId, lineName, true);
             };
         }
     }

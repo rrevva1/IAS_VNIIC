@@ -3,6 +3,7 @@
 use app\components\EquipmentCharCatalog;
 use app\models\entities\Location;
 use yii\helpers\Html;
+use yii\helpers\Url;
 
 /** @var yii\web\View $this */
 /** @var app\models\entities\Users|null $user */
@@ -89,15 +90,18 @@ $resolveStatusTone = static function (?string $statusCode, string $statusName): 
                 );
                 $inventory = trim((string) ($eq->inventory_number ?? ''));
                 $serial = trim((string) ($eq->serial_number ?? ''));
+                $registryUrl = Url::to(['/arm/index', 'equipment' => (int) $eq->id]);
                 ?>
                 <li class="uec-equipment-card">
                     <div class="uec-equipment-card__icon" aria-hidden="true">
                         <i class="fas <?= Html::encode($iconClass) ?>"></i>
                     </div>
                     <div class="uec-equipment-card__main">
-                        <a href="#" class="uec-equipment-card__title arm-link-to-card"
-                           data-arm-view="<?= (int) $eq->id ?>"
-                           title="Открыть карточку техники">
+                        <a href="<?= Html::encode($registryUrl) ?>"
+                           class="uec-equipment-card__title"
+                           data-uec-arm-view="<?= (int) $eq->id ?>"
+                           data-uec-arm-title="<?= Html::encode($title) ?>"
+                           title="Просмотреть карточку техники">
                             <?= Html::encode($title) ?>
                         </a>
                         <div class="uec-equipment-card__meta">
@@ -130,6 +134,12 @@ $resolveStatusTone = static function (?string $statusCode, string $statusName): 
                                 <?= Html::encode($locationLabel) ?>
                             </span>
                         <?php endif; ?>
+                        <a href="<?= Html::encode($registryUrl) ?>"
+                           class="small text-decoration-none text-muted"
+                           title="Открыть в Реестре ТС"
+                           aria-label="Открыть «<?= Html::encode($title) ?>» в Реестре ТС">
+                            <i class="fas fa-arrow-up-right-from-square me-1" aria-hidden="true"></i>В реестре
+                        </a>
                     </div>
                 </li>
             <?php endforeach; ?>
